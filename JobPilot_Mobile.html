@@ -26,16 +26,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: var(--bg);
       color: var(--text);
-      padding-bottom: 88px;
+      padding-bottom: 40px;
     }
 
     header {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      padding: 16px;
+      background: #0b1120;
+      padding: 14px 16px 10px;
       border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 100;
     }
 
     header h1 {
@@ -48,10 +45,47 @@
     }
 
     header p {
-      margin: 4px 0 0;
+      margin: 3px 0 0;
       font-size: 12px;
       color: var(--muted);
     }
+
+    /* GÓRNY PASEK ZAKŁADEK - ZAWSZE WIDOCZNY I KLIKALNY NA IOS */
+    .top-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: #0b1120;
+      padding: 8px 10px 10px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 999;
+    }
+
+    .nav-btn {
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      border-radius: 10px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .nav-btn.active {
+      color: #0f172a;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .nav-icon { font-size: 16px; }
 
     .container {
       max-width: 680px;
@@ -100,7 +134,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: opacity 0.15s;
+      touch-action: manipulation;
     }
 
     button:active { opacity: 0.8; }
@@ -204,37 +238,6 @@
     .stat-box strong { display: block; font-size: 16px; }
     .stat-box span { font-size: 10px; color: var(--muted); }
 
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #0b1120;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-around;
-      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
-      z-index: 200;
-    }
-
-    .nav-btn {
-      background: none;
-      color: var(--muted);
-      font-size: 11px;
-      padding: 4px 6px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      border-radius: 8px;
-    }
-
-    .nav-btn.active {
-      color: var(--accent);
-      background: rgba(234, 179, 8, 0.1);
-    }
-
-    .nav-icon { font-size: 18px; }
     .loader { text-align: center; color: var(--accent); font-size: 14px; padding: 12px; display: none; }
     .small-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
   </style>
@@ -245,6 +248,26 @@
   <h1>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">Mobile V6.6</span></h1>
   <p>Biblioteka Multi-CV • Super-CV ATS + RODO • Tracker stawek</p>
 </header>
+
+<!-- GÓRNY PASEK NAWIGACJI -->
+<nav class="top-nav" id="main-nav">
+  <button type="button" class="nav-btn active" data-tab="analyze">
+    <span class="nav-icon">🔍</span>
+    <span>Analiza</span>
+  </button>
+  <button type="button" class="nav-btn" data-tab="cv">
+    <span class="nav-icon">📄</span>
+    <span>Super-CV</span>
+  </button>
+  <button type="button" class="nav-btn" data-tab="history">
+    <span class="nav-icon">📋</span>
+    <span>Historia</span>
+  </button>
+  <button type="button" class="nav-btn" data-tab="settings">
+    <span class="nav-icon">⚙️</span>
+    <span>Baza / CV</span>
+  </button>
+</nav>
 
 <div class="container">
 
@@ -258,8 +281,8 @@
       <textarea id="offer-text" rows="7" placeholder="Skopiuj treść ogłoszenia z portalu i wklej tutaj..."></textarea>
 
       <div class="btn-row">
-        <button class="btn-primary" onclick="runOfferAnalysis()">🔍 Analizuj ofertę</button>
-        <button class="btn-secondary" style="width:35%;" onclick="clearOfferFields()">Wyczyść</button>
+        <button type="button" class="btn-primary" onclick="runOfferAnalysis()">🔍 Analizuj ofertę</button>
+        <button type="button" class="btn-secondary" style="width:35%;" onclick="clearOfferFields()">Wyczyść</button>
       </div>
       <div id="loader-analyze" class="loader">⏳ Analizuję ogłoszenie przez Gemini AI...</div>
     </div>
@@ -297,7 +320,7 @@
         <option value="Odrzucona">🔴 Odrzucona</option>
       </select>
       <input type="text" id="save-notes" placeholder="Notatka (np. tryb pracy, kontakt)..." />
-      <button class="btn-success" onclick="saveCurrentOffer()">💾 Zapisz ofertę w bazie</button>
+      <button type="button" class="btn-success" onclick="saveCurrentOffer()">💾 Zapisz ofertę w bazie</button>
     </div>
   </div>
 
@@ -317,8 +340,8 @@
       <input type="text" id="cv-prefs" placeholder="Np. Połącz role IT/PMO, pomiń starsze branże..." />
 
       <div class="btn-row">
-        <button class="btn-secondary" onclick="runCvMatch()">📊 Analizuj dopasowanie</button>
-        <button class="btn-primary" onclick="runCvGenerate()">✨ Generuj Super-CV</button>
+        <button type="button" class="btn-secondary" onclick="runCvMatch()">📊 Analizuj dopasowanie</button>
+        <button type="button" class="btn-primary" onclick="runCvGenerate()">✨ Generuj Super-CV</button>
       </div>
       <div id="loader-cv" class="loader">⏳ Scalam roczniki i tworzę Super-CV (bez miasta, pogrubione stanowiska, RODO)...</div>
     </div>
@@ -328,14 +351,14 @@
       <div id="cv-result" class="result-box"></div>
 
       <div class="btn-row" style="margin-top:10px;">
-        <button class="btn-primary" onclick="downloadCvDoc()">📄 Pobierz Word (.doc)</button>
-        <button class="btn-secondary" onclick="copyCvToClipboard()">📋 Kopiuj tekst</button>
+        <button type="button" class="btn-primary" onclick="downloadCvDoc()">📄 Pobierz Word (.doc)</button>
+        <button type="button" class="btn-secondary" onclick="copyCvToClipboard()">📋 Kopiuj tekst</button>
       </div>
 
       <div id="attach-cv-section" style="margin-top:14px;">
         <label for="attach-offer-select">Przypisz to CV do zapisanej oferty w bazie:</label>
         <select id="attach-offer-select"></select>
-        <button class="btn-success" onclick="attachCvToSelectedOffer()">🔗 Zapamiętaj CV przy wybranej ofercie</button>
+        <button type="button" class="btn-success" onclick="attachCvToSelectedOffer()">🔗 Zapamiętaj CV przy wybranej ofercie</button>
       </div>
     </div>
   </div>
@@ -364,7 +387,7 @@
     <div class="card">
       <label for="api-key-input">1. Klucz Google Gemini API</label>
       <input type="password" id="api-key-input" placeholder="AIzaSy..." />
-      <button class="btn-primary" onclick="saveApiKey()">🔑 Zapisz klucz API</button>
+      <button type="button" class="btn-primary" onclick="saveApiKey()">🔑 Zapisz klucz API</button>
       <p class="small-note">Klucz zapisuje się wyłącznie w pamięci lokalnej tego urządzenia.</p>
     </div>
 
@@ -374,7 +397,7 @@
 
       <input type="text" id="new-cv-name" placeholder="Nazwa wariantu (np. CV_IT_PM_2026)" style="margin-top:8px;" />
       <textarea id="new-cv-text" rows="6" placeholder="Wklej pełny tekst tego CV (wraz z imieniem, telefonem, mailem, LinkedIn, firmami i datami)..."></textarea>
-      <button class="btn-success" onclick="addSavedCv()">➕ Dodaj CV do biblioteki</button>
+      <button type="button" class="btn-success" onclick="addSavedCv()">➕ Dodaj CV do biblioteki</button>
 
       <div id="settings-cv-list" style="margin-top:14px;"></div>
     </div>
@@ -384,8 +407,8 @@
       <p class="small-note">Eksportuj plik bazy (.json) na Google Drive / iCloud (zawiera oferty, stawki i bibliotekę CV), aby przenieść dane na inne urządzenie.</p>
 
       <div class="btn-row" style="margin-top:10px;">
-        <button class="btn-success" onclick="exportDatabaseJson()">📤 Eksportuj bazę (.json)</button>
-        <button class="btn-secondary" onclick="exportExcelCsv()">📊 Eksportuj Excel (.csv)</button>
+        <button type="button" class="btn-success" onclick="exportDatabaseJson()">📤 Eksportuj bazę (.json)</button>
+        <button type="button" class="btn-secondary" onclick="exportExcelCsv()">📊 Eksportuj Excel (.csv)</button>
       </div>
 
       <div style="margin-top:14px;">
@@ -397,38 +420,30 @@
 
 </div>
 
-<!-- DOLNY PASEK NAWIGACJI -->
-<nav class="bottom-nav">
-  <button class="nav-btn active" onclick="switchTab('analyze', this)">
-    <span class="nav-icon">🔍</span>
-    <span>Analiza</span>
-  </button>
-  <button class="nav-btn" onclick="switchTab('cv', this)">
-    <span class="nav-icon">📄</span>
-    <span>Super-CV</span>
-  </button>
-  <button class="nav-btn" onclick="switchTab('history', this)">
-    <span class="nav-icon">📋</span>
-    <span>Historia</span>
-  </button>
-  <button class="nav-btn" onclick="switchTab('settings', this)">
-    <span class="nav-icon">⚙️</span>
-    <span>Baza / CV</span>
-  </button>
-</nav>
-
 <script>
   const MODEL_NAME = "gemini-3.5-flash-lite";
   let lastAnalysisText = "";
   let lastRawOfferText = "";
   let lastGeneratedCvText = "";
 
-  window.onload = function() {
+  document.addEventListener("DOMContentLoaded", function() {
     document.getElementById("api-key-input").value = localStorage.getItem("jp_api_key") || "";
+    initNavigation();
     migrateLegacyMasterCv();
     renderCvLists();
     renderHistory();
-  };
+  });
+
+  function initNavigation() {
+    const buttons = document.querySelectorAll("#main-nav .nav-btn");
+    buttons.forEach(function(btn) {
+      btn.addEventListener("click", function(e) {
+        e.preventDefault();
+        const tabId = btn.getAttribute("data-tab");
+        switchTab(tabId, btn);
+      });
+    });
+  }
 
   function migrateLegacyMasterCv() {
     const oldSingle = localStorage.getItem("jp_master_cv");
@@ -443,10 +458,16 @@
   }
 
   function switchTab(tabId, btnEl) {
-    document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
-    document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
-    document.getElementById("tab-" + tabId).classList.add("active");
-    btnEl.classList.add("active");
+    document.querySelectorAll(".tab-content").forEach(function(el) {
+      el.classList.remove("active");
+    });
+    document.querySelectorAll("#main-nav .nav-btn").forEach(function(el) {
+      el.classList.remove("active");
+    });
+
+    const target = document.getElementById("tab-" + tabId);
+    if (target) target.classList.add("active");
+    if (btnEl) btnEl.classList.add("active");
 
     if (tabId === "cv") {
       renderCvLists();
@@ -475,7 +496,7 @@
   function getSavedCvs() {
     try {
       return JSON.parse(localStorage.getItem("jp_saved_cvs_list") || "[]");
-    } catch {
+    } catch (e) {
       return [];
     }
   }
@@ -497,12 +518,12 @@
     document.getElementById("new-cv-name").value = "";
     document.getElementById("new-cv-text").value = "";
     renderCvLists();
-    alert(`Dodano "${name}" do biblioteki CV!`);
+    alert("Dodano \"" + name + "\" do biblioteki CV!");
   }
 
   function deleteSavedCv(id) {
     if (!confirm("Usunąć ten wariant CV z biblioteki?")) return;
-    const list = getSavedCvs().filter(x => x.id !== id);
+    const list = getSavedCvs().filter(function(x) { return x.id !== id; });
     setSavedCvs(list);
     renderCvLists();
   }
@@ -513,38 +534,40 @@
     const setContainer = document.getElementById("settings-cv-list");
 
     if (list.length === 0) {
-      selContainer.innerHTML = `<p class="small-note" style="color:#fca5a5;">⚠️ Brak zapisanych CV. Dodaj przynajmniej jedno w zakładce <b>Baza / CV</b>.</p>`;
-      setContainer.innerHTML = `<p class="small-note">Twoja biblioteka CV jest jeszcze pusta.</p>`;
+      selContainer.innerHTML = '<p class="small-note" style="color:#fca5a5;">⚠️ Brak zapisanych CV. Dodaj przynajmniej jedno w zakładce <b>Baza / CV</b>.</p>';
+      setContainer.innerHTML = '<p class="small-note">Twoja biblioteka CV jest jeszcze pusta.</p>';
       return;
     }
 
-    selContainer.innerHTML = list.map(item => `
-      <div class="cv-item">
-        <label>
-          <input type="checkbox" class="cv-select-chk" value="${item.id}" checked />
-          <span>📄 <b>${escapeHtml(item.name)}</b> <span style="color:#94a3b8; font-size:12px;">(${item.text.length} zn.)</span></span>
-        </label>
-      </div>
-    `).join("");
+    selContainer.innerHTML = list.map(function(item) {
+      return '<div class="cv-item">' +
+        '<label>' +
+          '<input type="checkbox" class="cv-select-chk" value="' + item.id + '" checked />' +
+          '<span>📄 <b>' + escapeHtml(item.name) + '</b> <span style="color:#94a3b8; font-size:12px;">(' + item.text.length + ' zn.)</span></span>' +
+        '</label>' +
+      '</div>';
+    }).join("");
 
-    setContainer.innerHTML = `<label>Zapisane warianty CV (${list.length}):</label>` + list.map(item => `
-      <div class="cv-item">
-        <div style="flex:1;">
-          <strong>📄 ${escapeHtml(item.name)}</strong>
-          <div class="small-note">${item.text.length} znaków</div>
-        </div>
-        <button class="btn-danger" style="width:auto; padding:6px 10px;" onclick="deleteSavedCv(${item.id})">🗑️ Usuń</button>
-      </div>
-    `).join("");
+    setContainer.innerHTML = '<label>Zapisane warianty CV (' + list.length + '):</label>' + list.map(function(item) {
+      return '<div class="cv-item">' +
+        '<div style="flex:1;">' +
+          '<strong>📄 ' + escapeHtml(item.name) + '</strong>' +
+          '<div class="small-note">' + item.text.length + ' znaków</div>' +
+        '</div>' +
+        '<button type="button" class="btn-danger" style="width:auto; padding:6px 10px;" onclick="deleteSavedCv(' + item.id + ')">🗑️ Usuń</button>' +
+      '</div>';
+    }).join("");
   }
 
   function getSelectedCombinedCvText() {
     const list = getSavedCvs();
     const checkedIds = new Set(
-      Array.from(document.querySelectorAll(".cv-select-chk:checked")).map(el => Number(el.value))
+      Array.from(document.querySelectorAll(".cv-select-chk:checked")).map(function(el) { return Number(el.value); })
     );
-    const chosen = list.filter(x => checkedIds.has(x.id));
-    return chosen.map((c, idx) => `=== ŹRÓDŁO CV #${idx + 1} (${c.name}) ===\n${c.text}`).join("\n\n");
+    const chosen = list.filter(function(x) { return checkedIds.has(x.id); });
+    return chosen.map(function(c, idx) {
+      return "=== ŹRÓDŁO CV #" + (idx + 1) + " (" + c.name + ") ===\n" + c.text;
+    }).join("\n\n");
   }
 
   // --- GEMINI API ---
@@ -556,7 +579,7 @@
       throw new Error("Brak klucza API");
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL_NAME + ":generateContent?key=" + encodeURIComponent(apiKey);
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -566,12 +589,12 @@
     });
 
     if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `Błąd HTTP ${response.status}`);
+      const errData = await response.json().catch(function() { return {}; });
+      throw new Error((errData.error && errData.error.message) || ("Błąd HTTP " + response.status));
     }
 
     const data = await response.json();
-    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Brak odpowiedzi z modelu.";
+    return (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0].text) || "Brak odpowiedzi z modelu.";
   }
 
   function clearOfferFields() {
@@ -590,32 +613,26 @@
     const loader = document.getElementById("loader-analyze");
     loader.style.display = "block";
 
-    const prompt = `Jesteś precyzyjnym analitykiem ofert pracy (JobPilot AI). Przeanalizuj poniższe ogłoszenie w języku polskim. Opieraj się WYŁĄCZNIE na tekście ogłoszenia (nie dopowiadaj faktów; jeśli czegoś brakuje wpisz "Nie podano w ogłoszeniu").
-
-Użyj struktury:
-### A. PODSTAWOWE INFORMACJE
-- Nazwa stanowiska: ...
-- Pracodawca: ...
-- Lokalizacja: ...
-- Tryb pracy: ...
-- Rodzaj umowy: ...
-- Wynagrodzenie: ...
-
-### B. WYMAGANIA
-- Najważniejsze wymagania: ...
-- Umiejętności techniczne: ...
-- Wymagane doświadczenie: ...
-
-### C. OBOWIĄZKI
-- Główne zadania: ...
-
-### D. PODSUMANIE AI
-- Na czym polega stanowisko? (2 zdania)
-- Trzy najważniejsze wymagania: (1, 2, 3)
-- Na co kandydat powinien zwrócić uwagę? ...
-
-OGŁOSZENIE:
-${offerText.slice(0, 15000)}`;
+    const prompt = "Jesteś precyzyjnym analitykiem ofert pracy (JobPilot AI). Przeanalizuj poniższe ogłoszenie w języku polskim. Opieraj się WYŁĄCZNIE na tekście ogłoszenia (nie dopowiadaj faktów; jeśli czegoś brakuje wpisz \"Nie podano w ogłoszeniu\").\n\n" +
+      "Użyj struktury:\n" +
+      "### A. PODSTAWOWE INFORMACJE\n" +
+      "- Nazwa stanowiska: ...\n" +
+      "- Pracodawca: ...\n" +
+      "- Lokalizacja: ...\n" +
+      "- Tryb pracy: ...\n" +
+      "- Rodzaj umowy: ...\n" +
+      "- Wynagrodzenie: ...\n\n" +
+      "### B. WYMAGANIA\n" +
+      "- Najważniejsze wymagania: ...\n" +
+      "- Umiejętności techniczne: ...\n" +
+      "- Wymagane doświadczenie: ...\n\n" +
+      "### C. OBOWIĄZKI\n" +
+      "- Główne zadania: ...\n\n" +
+      "### D. PODSUMANIE AI\n" +
+      "- Na czym polega stanowisko? (2 zdania)\n" +
+      "- Trzy najważniejsze wymagania: (1, 2, 3)\n" +
+      "- Na co kandydat powinien zwrócić uwagę? ...\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 15000);
 
     try {
       const result = await callGemini(prompt);
@@ -629,9 +646,9 @@ ${offerText.slice(0, 15000)}`;
       const compMatch = result.match(/Pracodawca:\s*(.+)/i);
       const salMatch = result.match(/Wynagrodzenie:\s*(.+)/i);
 
-      document.getElementById("save-pos").value = (posMatch && !posMatch[1].includes("Nie podano")) ? posMatch[1].replace(/\*/g, "").trim() : "";
-      document.getElementById("save-comp").value = (compMatch && !compMatch[1].includes("Nie podano")) ? compMatch[1].replace(/\*/g, "").trim() : "";
-      document.getElementById("save-sal-off").value = (salMatch && !salMatch[1].includes("Nie podano")) ? salMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-pos").value = (posMatch && posMatch[1].indexOf("Nie podano") === -1) ? posMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-comp").value = (compMatch && compMatch[1].indexOf("Nie podano") === -1) ? compMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-sal-off").value = (salMatch && salMatch[1].indexOf("Nie podano") === -1) ? salMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-sal-exp").value = "";
     } catch (e) {
       alert("Błąd analizy: " + e.message);
@@ -645,7 +662,7 @@ ${offerText.slice(0, 15000)}`;
   function getDb() {
     try {
       return JSON.parse(localStorage.getItem("jp_applications_db") || "[]");
-    } catch {
+    } catch (e) {
       return [];
     }
   }
@@ -681,7 +698,7 @@ ${offerText.slice(0, 15000)}`;
 
     db.unshift(newEntry);
     setDb(db);
-    alert(`Zapisano ofertę: ${pos} (${comp}) w Historii!`);
+    alert("Zapisano ofertę: " + pos + " (" + comp + ") w Historii!");
   }
 
   // --- GENERATOR SUPER-CV (V6.6) ---
@@ -695,19 +712,15 @@ ${offerText.slice(0, 15000)}`;
     const loader = document.getElementById("loader-cv");
     loader.style.display = "block";
 
-    const prompt = `Jesteś doradcą rekrutacyjnym (JobPilot AI). Porównaj wybrane pliki CV kandydata z ogłoszeniem. Bazuj WYŁĄCZNIE na prawdziwych faktach z CV.
-Jeśli w CV pokrywają się roczniki lub występuje ta sama firma w różnych wariantach, wskaż jak scalić je w jedną spójną pozycję.
-Podaj:
-1. CO POKAZAĆ, A CO UKRYĆ (oraz scalenie nakładających się roczników / tej samej firmy)
-2. ZGODNE KOMPETENCJE I ATUTY
-3. BRAKUJĄCE KOMPETENCJE (LUKI)
-4. JAK PRZEFORMUŁOWAĆ OPISY POD SŁOWA KLUCZOWE Z OFERTY
-
-WYBRANE CV KANDYDATA:
-${combinedCv.slice(0, 16000)}
-
-OGŁOSZENIE:
-${offerText.slice(0, 12000)}`;
+    const prompt = "Jesteś doradcą rekrutacyjnym (JobPilot AI). Porównaj wybrane pliki CV kandydata z ogłoszeniem. Bazuj WYŁĄCZNIE na prawdziwych faktach z CV.\n" +
+      "Jeśli w CV pokrywają się roczniki lub występuje ta sama firma w różnych wariantach, wskaż jak scalić je w jedną spójną pozycję.\n" +
+      "Podaj:\n" +
+      "1. CO POKAZAĆ, A CO UKRYĆ (oraz scalenie nakładających się roczników / tej samej firmy)\n" +
+      "2. ZGODNE KOMPETENCJE I ATUTY\n" +
+      "3. BRAKUJĄCE KOMPETENCJE (LUKI)\n" +
+      "4. JAK PRZEFORMUŁOWAĆ OPISY POD SŁOWA KLUCZOWE Z OFERTY\n\n" +
+      "WYBRANE CV KANDYDATA:\n" + combinedCv.slice(0, 16000) + "\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 12000);
 
     try {
       const res = await callGemini(prompt);
@@ -736,42 +749,32 @@ ${offerText.slice(0, 12000)}`;
     const rodoPl = "Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO).";
     const rodoEn = "I hereby give consent for my personal data included in my application to be processed for the purposes of the recruitment process under the European Parliament's and Council of the European Union Regulation on the Protection of Natural Persons as of 27 April 2016, with regard to the processing of personal data and on the free movement of such data, and repealing Directive 95/46/EC (Data Protection Directive).";
 
-    const prompt = `Jesteś ekspertem CV i systemów ATS (JobPilot AI). Połącz fakty ze wszystkich wybranych CV i stwórz JEDNO GOTOWE SUPER-CV pod tę ofertę.
-
-ZASADY KRYTYCZNE:
-1. DANE OSOBOWE BEZ MIASTA: Wyciągnij z CV prawdziwe Imię i nazwisko, telefon, e-mail i LinkedIn. NIE WPISUJ MIASTA / LOKALIZACJI / ADRESU w nagłówku CV.
-2. NAKŁADAJĄCE SIĘ ROCZNIKI I TA SAMA FIRMA: Jeśli jakieś roczniki się pokrywają, a tym bardziej jeśli dotyczą tej samej firmy, NIGDY nie dubluj firmy — scal je w jedną spójną pozycję i wybierz stanowisko oraz kompetencje najlepiej pasujące do oferty.
-3. FAKTY ZERO HALUCYNACJI: Bazuj wyłącznie na prawdziwych faktach z CV. Pomiń niezwiązane branże.
-4. POGRUBIENIE STANOWISK: Przy każdej pozycji doświadczenia zapisz stanowisko pogrubione: **Nazwa stanowiska** | Nazwa firmy | Daty
-5. JĘZYK: Całe CV — wraz ze wszystkimi nagłówkami sekcji oraz klauzulą RODO — napisz WYŁĄCZNIE w języku ogłoszenia o pracę (angielski jeśli oferta po angielsku, polski jeśli po polsku).
-6. KLAUZULA RODO NA DOLE CV (przed linią ---):
-   - Polski: "${rodoPl}"
-   - Angielski: "${rodoEn}"
-
-Struktura:
-# [IMIĘ I NAZWISKO Z CV]
-**[Docelowa nazwa stanowiska — w języku ogłoszenia]**
-[Telefon | E-mail | LinkedIn — BEZ miasta]
-
-## [Podsumowanie Zawodowe / Professional Summary]
-## [Kluczowe Kompetencje / Core Skills]
-## [Doświadczenie Zawodowe / Relevant Experience]
-**Nazwa stanowiska** | Nazwa firmy | Daty
-- obowiązek / osiągnięcie
-## [Wykształcenie i Certyfikaty / Education & Certifications]
-
-[Klauzula RODO w języku ogłoszenia]
-
----
-*(Notatka dla kandydata po polsku: "Zastosowana selekcja: [krótko co połączono i jak rozwiązano nakładające się roczniki]")*
-
-WYTYCZNE KANDYDATA: ${prefs || "Brak dodatkowych uwag."}
-
-WYBRANE CV:
-${combinedCv.slice(0, 16000)}
-
-OGŁOSZENIE:
-${offerText.slice(0, 12000)}`;
+    const prompt = "Jesteś ekspertem CV i systemów ATS (JobPilot AI). Połącz fakty ze wszystkich wybranych CV i stwórz JEDNO GOTOWE SUPER-CV pod tę ofertę.\n\n" +
+      "ZASADY KRYTYCZNE:\n" +
+      "1. DANE OSOBOWE BEZ MIASTA: Wyciągnij z CV prawdziwe Imię i nazwisko, telefon, e-mail i LinkedIn. NIE WPISUJ MIASTA / LOKALIZACJI / ADRESU w nagłówku CV.\n" +
+      "2. NAKŁADAJĄCE SIĘ ROCZNIKI I TA SAMA FIRMA: Jeśli jakieś roczniki się pokrywają, a tym bardziej jeśli dotyczą tej samej firmy, NIGDY nie dubluj firmy — scal je w jedną spójną pozycję i wybierz stanowisko oraz kompetencje najlepiej pasujące do oferty.\n" +
+      "3. FAKTY ZERO HALUCYNACJI: Bazuj wyłącznie na prawdziwych faktach z CV. Pomiń niezwiązane branże.\n" +
+      "4. POGRUBIENIE STANOWISK: Przy każdej pozycji doświadczenia zapisz stanowisko pogrubione: **Nazwa stanowiska** | Nazwa firmy | Daty\n" +
+      "5. JĘZYK: Całe CV — wraz ze wszystkimi nagłówkami sekcji oraz klauzulą RODO — napisz WYŁĄCZNIE w języku ogłoszenia o pracę (angielski jeśli oferta po angielsku, polski jeśli po polsku).\n" +
+      "6. KLAUZULA RODO NA DOLE CV (przed linią ---):\n" +
+      "   - Polski: \"" + rodoPl + "\"\n" +
+      "   - Angielski: \"" + rodoEn + "\"\n\n" +
+      "Struktura:\n" +
+      "# [IMIĘ I NAZWISKO Z CV]\n" +
+      "**[Docelowa nazwa stanowiska — w języku ogłoszenia]**\n" +
+      "[Telefon | E-mail | LinkedIn — BEZ miasta]\n\n" +
+      "## [Podsumowanie Zawodowe / Professional Summary]\n" +
+      "## [Kluczowe Kompetencje / Core Skills]\n" +
+      "## [Doświadczenie Zawodowe / Relevant Experience]\n" +
+      "**Nazwa stanowiska** | Nazwa firmy | Daty\n" +
+      "- obowiązek / osiągnięcie\n" +
+      "## [Wykształcenie i Certyfikaty / Education & Certifications]\n\n" +
+      "[Klauzula RODO w języku ogłoszenia]\n\n" +
+      "---\n" +
+      "*(Notatka dla kandydata po polsku: \"Zastosowana selekcja: [krótko co połączono i jak rozwiązano nakładające się roczniki]\")*\n\n" +
+      "WYTYCZNE KANDYDATA: " + (prefs || "Brak dodatkowych uwag.") + "\n\n" +
+      "WYBRANE CV:\n" + combinedCv.slice(0, 16000) + "\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 12000);
 
     try {
       const res = await callGemini(prompt);
@@ -790,7 +793,7 @@ ${offerText.slice(0, 12000)}`;
 
   function copyCvToClipboard() {
     if (!lastGeneratedCvText) return;
-    navigator.clipboard.writeText(lastGeneratedCvText).then(() => {
+    navigator.clipboard.writeText(lastGeneratedCvText).then(function() {
       alert("Skopiowano tekst CV do schowka!");
     });
   }
@@ -800,33 +803,35 @@ ${offerText.slice(0, 12000)}`;
     let htmlBody = "";
     let inList = false;
 
-    for (let raw of lines) {
-      let line = raw.trim();
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim();
       if (line === "---") break;
       if (!line) {
         if (inList) { htmlBody += "</ul>"; inList = false; }
         continue;
       }
 
-      const formatBold = (str) => escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      const formatBold = function(str) {
+        return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      };
 
-      if (line.startsWith("# ")) {
+      if (line.indexOf("# ") === 0) {
         if (inList) { htmlBody += "</ul>"; inList = false; }
-        htmlBody += `<h1 style="font-size:18pt; margin-bottom:4pt;">${formatBold(line.slice(2))}</h1>`;
-      } else if (line.startsWith("## ")) {
+        htmlBody += '<h1 style="font-size:18pt; margin-bottom:4pt;">' + formatBold(line.slice(2)) + '</h1>';
+      } else if (line.indexOf("## ") === 0) {
         if (inList) { htmlBody += "</ul>"; inList = false; }
-        htmlBody += `<h2 style="font-size:13pt; border-bottom:1px solid #ccc; padding-bottom:2pt; margin-top:12pt;">${formatBold(line.slice(3))}</h2>`;
-      } else if (line.startsWith("- ") || line.startsWith("* ")) {
+        htmlBody += '<h2 style="font-size:13pt; border-bottom:1px solid #ccc; padding-bottom:2pt; margin-top:12pt;">' + formatBold(line.slice(3)) + '</h2>';
+      } else if (line.indexOf("- ") === 0 || line.indexOf("* ") === 0) {
         if (!inList) { htmlBody += "<ul style='margin-top:4pt;'>"; inList = true; }
-        htmlBody += `<li>${formatBold(line.slice(2))}</li>`;
+        htmlBody += '<li>' + formatBold(line.slice(2)) + '</li>';
       } else {
         if (inList) { htmlBody += "</ul>"; inList = false; }
-        htmlBody += `<p style="margin:4pt 0;">${formatBold(line)}</p>`;
+        htmlBody += '<p style="margin:4pt 0;">' + formatBold(line) + '</p>';
       }
     }
     if (inList) htmlBody += "</ul>";
 
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4;color:#111;}</style></head><body>${htmlBody}</body></html>`;
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4;color:#111;}</style></head><body>' + htmlBody + '</body></html>';
   }
 
   function downloadCvDoc(customText, customFilename) {
@@ -845,13 +850,13 @@ ${offerText.slice(0, 12000)}`;
     const sel = document.getElementById("attach-offer-select");
     sel.innerHTML = "";
     if (db.length === 0) {
-      sel.innerHTML = `<option value="">(Brak zapisanych ofert w Historii)</option>`;
+      sel.innerHTML = '<option value="">(Brak zapisanych ofert w Historii)</option>';
       return;
     }
-    db.forEach(item => {
+    db.forEach(function(item) {
       const opt = document.createElement("option");
       opt.value = item.id;
-      opt.textContent = `${item.position} — ${item.company} [${item.status}]`;
+      opt.textContent = item.position + " — " + item.company + " [" + item.status + "]";
       sel.appendChild(opt);
     });
   }
@@ -860,7 +865,7 @@ ${offerText.slice(0, 12000)}`;
     const targetId = Number(document.getElementById("attach-offer-select").value);
     if (!targetId || !lastGeneratedCvText) return;
     const db = getDb();
-    const idx = db.findIndex(x => x.id === targetId);
+    const idx = db.findIndex(function(x) { return x.id === targetId; });
     if (idx !== -1) {
       db[idx].generated_cv = lastGeneratedCvText;
       setDb(db);
@@ -876,89 +881,71 @@ ${offerText.slice(0, 12000)}`;
     const statuses = ["Zapisana", "Aplikowano", "Rozmowa", "Oferta", "Odrzucona"];
 
     const statsBar = document.getElementById("stats-bar");
-    statsBar.innerHTML = statuses.map(st => {
-      const cnt = db.filter(x => x.status === st).length;
-      return `<div class="stat-box"><strong>${cnt}</strong><span>${st}</span></div>`;
+    statsBar.innerHTML = statuses.map(function(st) {
+      const cnt = db.filter(function(x) { return x.status === st; }).length;
+      return '<div class="stat-box"><strong>' + cnt + '</strong><span>' + st + '</span></div>';
     }).join("");
 
-    const filtered = filter === "Wszystkie" ? db : db.filter(x => x.status === filter);
+    const filtered = filter === "Wszystkie" ? db : db.filter(function(x) { return x.status === filter; });
     const listEl = document.getElementById("history-list");
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="card"><p class="small-note">Brak ofert w tej kategorii.</p></div>`;
+      listEl.innerHTML = '<div class="card"><p class="small-note">Brak ofert w tej kategorii.</p></div>';
       return;
     }
 
-    listEl.innerHTML = filtered.map(item => {
+    listEl.innerHTML = filtered.map(function(item) {
       const hasCv = item.generated_cv && item.generated_cv.trim().length > 0;
       const salOff = item.salary_offered || "";
       const salExp = item.expected_salary || "";
 
-      return `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-            <div>
-              <strong style="font-size:16px;">${escapeHtml(item.position)}</strong>
-              <div class="small-note">${escapeHtml(item.company)} • ${item.created_at}</div>
-            </div>
-            <span class="badge badge-${item.status}">${item.status}</span>
-          </div>
-
-          <div>
-            ${salOff ? `<span class="money-pill">💵 Widełki: ${escapeHtml(salOff)}</span>` : ""}
-            ${salExp ? `<span class="money-pill">💰 Moja stawka: ${escapeHtml(salExp)}</span>` : ""}
-          </div>
-
-          ${item.url ? `<div style="margin-top:8px;"><a href="${escapeHtml(item.url)}" target="_blank" style="color:#60a5fa; font-size:13px; word-break:break-all;">🔗 Otwórz ogłoszenie</a></div>` : ""}
-
-          <div style="margin-top:10px;">
-            <div class="grid-2">
-              <div>
-                <label>💵 Widełki z ogłoszenia</label>
-                <input type="text" value="${escapeHtml(salOff)}" placeholder="Brak" onchange="updateItemField(${item.id}, 'salary_offered', this.value)" />
-              </div>
-              <div>
-                <label>💰 Moja podana stawka</label>
-                <input type="text" value="${escapeHtml(salExp)}" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(${item.id}, 'expected_salary', this.value)" />
-              </div>
-            </div>
-
-            <select onchange="updateItemField(${item.id}, 'status', this.value)" style="margin-bottom:8px;">
-              ${statuses.map(st => `<option value="${st}" ${item.status === st ? "selected" : ""}>Status: ${st}</option>`).join("")}
-            </select>
-            <input type="text" value="${escapeHtml(item.notes || "")}" placeholder="Dodaj notatkę..." onchange="updateItemField(${item.id}, 'notes', this.value)" style="margin-bottom:8px;" />
-          </div>
-
-          ${hasCv ? `
-            <button class="btn-primary" style="margin-bottom:8px;" onclick="downloadSavedHistoryCv(${item.id})">⬇️ Pobierz zapamiętane CV (.doc)</button>
-          ` : ""}
-
-          <details style="margin-top:4px;">
-            <summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">
-              ${hasCv ? "📄 Podgląd zapamiętanego CV i analizy AI" : "🔍 Pokaż analizę AI (brak przypisanego CV)"}
-            </summary>
-            ${hasCv ? `
-              <div style="margin-top:10px;">
-                <label>Zapamiętane CV dla tej oferty:</label>
-                <div class="result-box">${escapeHtml(item.generated_cv)}</div>
-                <button class="btn-secondary" style="margin-top:6px;" onclick="copySavedCv(${item.id})">📋 Kopiuj tekst CV</button>
-              </div>
-            ` : ""}
-            <div style="margin-top:10px;">
-              <label>Analiza ogłoszenia:</label>
-              <div class="result-box">${escapeHtml(item.analysis_text || "")}</div>
-            </div>
-          </details>
-
-          <button class="btn-danger" style="margin-top:10px; padding:8px;" onclick="deleteItem(${item.id})">🗑️ Usuń wpis</button>
-        </div>
-      `;
+      return '<div class="card">' +
+        '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">' +
+          '<div>' +
+            '<strong style="font-size:16px;">' + escapeHtml(item.position) + '</strong>' +
+            '<div class="small-note">' + escapeHtml(item.company) + ' • ' + item.created_at + '</div>' +
+          '</div>' +
+          '<span class="badge badge-' + item.status + '">' + item.status + '</span>' +
+        '</div>' +
+        '<div>' +
+          (salOff ? '<span class="money-pill">💵 Widełki: ' + escapeHtml(salOff) + '</span>' : '') +
+          (salExp ? '<span class="money-pill">💰 Moja stawka: ' + escapeHtml(salExp) + '</span>' : '') +
+        '</div>' +
+        (item.url ? '<div style="margin-top:8px;"><a href="' + escapeHtml(item.url) + '" target="_blank" style="color:#60a5fa; font-size:13px; word-break:break-all;">🔗 Otwórz ogłoszenie</a></div>' : '') +
+        '<div style="margin-top:10px;">' +
+          '<div class="grid-2">' +
+            '<div>' +
+              '<label>💵 Widełki z ogłoszenia</label>' +
+              '<input type="text" value="' + escapeHtml(salOff) + '" placeholder="Brak" onchange="updateItemField(' + item.id + ', \'salary_offered\', this.value)" />' +
+            '</div>' +
+            '<div>' +
+              '<label>💰 Moja podana stawka</label>' +
+              '<input type="text" value="' + escapeHtml(salExp) + '" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(' + item.id + ', \'expected_salary\', this.value)" />' +
+            '</div>' +
+          '</div>' +
+          '<select onchange="updateItemField(' + item.id + ', \'status\', this.value)" style="margin-bottom:8px;">' +
+            statuses.map(function(st) {
+              return '<option value="' + st + '"' + (item.status === st ? ' selected' : '') + '>Status: ' + st + '</option>';
+            }).join("") +
+          '</select>' +
+          '<input type="text" value="' + escapeHtml(item.notes || "") + '" placeholder="Dodaj notatkę..." onchange="updateItemField(' + item.id + ', \'notes\', this.value)" style="margin-bottom:8px;" />' +
+        '</div>' +
+        (hasCv ? '<button type="button" class="btn-primary" style="margin-bottom:8px;" onclick="downloadSavedHistoryCv(' + item.id + ')">⬇️ Pobierz zapamiętane CV (.doc)</button>' : '') +
+        '<details style="margin-top:4px;">' +
+          '<summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">' +
+            (hasCv ? '📄 Podgląd zapamiętanego CV i analizy AI' : '🔍 Pokaż analizę AI (brak przypisanego CV)') +
+          '</summary>' +
+          (hasCv ? '<div style="margin-top:10px;"><label>Zapamiętane CV dla tej oferty:</label><div class="result-box">' + escapeHtml(item.generated_cv) + '</div><button type="button" class="btn-secondary" style="margin-top:6px;" onclick="copySavedCv(' + item.id + ')">📋 Kopiuj tekst CV</button></div>' : '') +
+          '<div style="margin-top:10px;"><label>Analiza ogłoszenia:</label><div class="result-box">' + escapeHtml(item.analysis_text || "") + '</div></div>' +
+        '</details>' +
+        '<button type="button" class="btn-danger" style="margin-top:10px; padding:8px;" onclick="deleteItem(' + item.id + ')">🗑️ Usuń wpis</button>' +
+      '</div>';
     }).join("");
   }
 
   function updateItemField(id, field, value) {
     const db = getDb();
-    const idx = db.findIndex(x => x.id === id);
+    const idx = db.findIndex(function(x) { return x.id === id; });
     if (idx !== -1) {
       db[idx][field] = value;
       setDb(db);
@@ -969,25 +956,25 @@ ${offerText.slice(0, 12000)}`;
   }
 
   function copySavedCv(id) {
-    const item = getDb().find(x => x.id === id);
+    const item = getDb().find(function(x) { return x.id === id; });
     if (item && item.generated_cv) {
-      navigator.clipboard.writeText(item.generated_cv).then(() => {
+      navigator.clipboard.writeText(item.generated_cv).then(function() {
         alert("Skopiowano zapamiętane CV do schowka!");
       });
     }
   }
 
   function downloadSavedHistoryCv(id) {
-    const item = getDb().find(x => x.id === id);
+    const item = getDb().find(function(x) { return x.id === id; });
     if (item && item.generated_cv) {
-      const safeName = `CV_${item.company}_${item.position}.doc`.replace(/\s+/g, "_").replace(/\//g, "-");
+      const safeName = ("CV_" + item.company + "_" + item.position + ".doc").replace(/\s+/g, "_").replace(/\//g, "-");
       downloadCvDoc(item.generated_cv, safeName);
     }
   }
 
   function deleteItem(id) {
     if (!confirm("Usunąć tę ofertę z historii?")) return;
-    setDb(getDb().filter(x => x.id !== id));
+    setDb(getDb().filter(function(x) { return x.id !== id; }));
     renderHistory();
   }
 
@@ -1002,7 +989,7 @@ ${offerText.slice(0, 12000)}`;
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `JobPilot_Baza_${new Date().toISOString().slice(0,10)}.json`;
+    a.download = "JobPilot_Baza_" + new Date().toISOString().slice(0, 10) + ".json";
     a.click();
   }
 
@@ -1017,22 +1004,22 @@ ${offerText.slice(0, 12000)}`;
         const importedCvs = Array.isArray(parsed.saved_cvs) ? parsed.saved_cvs : [];
 
         const currentDb = getDb();
-        const existingAppIds = new Set(currentDb.map(x => x.id));
+        const existingAppIds = new Set(currentDb.map(function(x) { return x.id; }));
         let addedApps = 0;
 
-        importedApps.forEach(item => {
+        importedApps.forEach(function(item) {
           if (!existingAppIds.has(item.id)) {
             currentDb.push(item);
             addedApps++;
           }
         });
-        currentDb.sort((a, b) => b.id - a.id);
+        currentDb.sort(function(a, b) { return b.id - a.id; });
         setDb(currentDb);
 
         const currentCvs = getSavedCvs();
-        const existingCvIds = new Set(currentCvs.map(x => x.id));
+        const existingCvIds = new Set(currentCvs.map(function(x) { return x.id; }));
         let addedCvs = 0;
-        importedCvs.forEach(cv => {
+        importedCvs.forEach(function(cv) {
           if (!existingCvIds.has(cv.id)) {
             currentCvs.push(cv);
             addedCvs++;
@@ -1042,7 +1029,7 @@ ${offerText.slice(0, 12000)}`;
 
         renderCvLists();
         renderHistory();
-        alert(`Import zakończony! Dodano ofert: ${addedApps}, wariantów CV: ${addedCvs}.`);
+        alert("Import zakończony! Dodano ofert: " + addedApps + ", wariantów CV: " + addedCvs + ".");
       } catch (err) {
         alert("Błąd importu pliku: " + err.message);
       }
@@ -1059,7 +1046,7 @@ ${offerText.slice(0, 12000)}`;
       "Widełki z ogłoszenia", "Moja podana stawka", "CV gotowe", "Link", "Notatki"
     ].join(sep)];
 
-    db.forEach(r => {
+    db.forEach(function(r) {
       const hasCv = (r.generated_cv && r.generated_cv.trim()) ? "TAK" : "NIE";
       const row = [
         r.created_at,
@@ -1071,23 +1058,25 @@ ${offerText.slice(0, 12000)}`;
         hasCv,
         r.url || "",
         r.notes || ""
-      ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+      ].map(function(v) {
+        return '"' + String(v).replace(/"/g, '""') + '"';
+      });
       lines.push(row.join(sep));
     });
 
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `JobPilot_Excel_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = "JobPilot_Excel_" + new Date().toISOString().slice(0, 10) + ".csv";
     a.click();
   }
 
   function escapeHtml(str) {
     return String(str)
-      .replace(/&/g, "&")
-      .replace(/</g, "<")
-      .replace(/>/g, ">")
-      .replace(/"/g, """);
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 </script>
 
