@@ -673,4 +673,622 @@
   function renderCvLists() {
     const list = getSavedCvs();
     const selContainer = document.getElementById("cv-selection-list");
-    const setContainer = document.getElementBy
+    const setContainer = document.getElementById("settings-cv-list");
+
+    if (list.length === 0) {
+      selContainer.innerHTML = '<p class="small-note" style="color:#fca5a5;">⚠️ Brak zapisanych CV. Dodaj przynajmniej jedno w zakładce <b>Baza / CV</b>.</p>';
+      setContainer.innerHTML = '<p class="small-note">Twoja biblioteka CV jest jeszcze pusta.</p>';
+      return;
+    }
+
+    selContainer.innerHTML = list.map(function(item) {
+      return '<div class="cv-item">' +
+        '<label>' +
+          '<input type="checkbox" class="cv-select-chk" value="' + item.id + '" checked />' +
+          '<span>📄 <b>' + escapeHtml(item.name) + '</b> <span style="color:#94a3b8; font-size:12px;">(' + item.text.length + ' zn.)</span></span>' +
+        '</label>' +
+      '</div>';
+    }).join("");
+
+    setContainer.innerHTML = '<label>Zapisane warianty CV (' + list.length + '):</label>' + list.map(function(item) {
+      return '<div class="cv-item">' +
+        '<div style="flex:1;">' +
+          '<strong>📄 ' + escapeHtml(item.name) + '</strong>' +
+          '<div class="small-note">' + item.text.length + ' znaków</div>' +
+        '</div>' +
+        '<button type="button" class="btn-danger" style="width:auto; padding:6px 10px;" onclick="deleteSavedCv(' + item.id + ')">🗑️ Usuń</button>' +
+      '</div>';
+    }).join("");
+  }
+
+  function getSelectedCombinedCvText() {
+    const list = getSavedCvs();
+    const checkedIds = new Set(
+      Array.from(document.querySelectorAll(".cv-select-chk:checked")).map(function(el) { return Number(el.value); })
+    );
+    return list.filter(function(x) { return checkedIds.has(x.id); }).map(function(c, idx) {
+      return "=== ŹRÓDŁO CV #" + (idx + 1) + " (" + c.name + ") ===\n" + c.text;
+    }).join("\n\n");
+  }
+
+  // --- POBIERANIE TREŚCI Z LINKU (PRÓBA Z PROXY CORS) ---
+
+  async function tryFetchOfferFromUrl(url) {
+    const proxies = [
+      "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+      "https://corsproxy.io/?" + encodeURIComponent(url)
+    ];
+
+    for (let i = 0; i < proxies.length; i++) {
+      try {
+        const res = await fetch(proxies[i], { method: "GET" });
+        if (!res.ok) continue;
+        const html = await res.text();
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, "text/html");
+        doc.querySelectorAll("script, style, noscript, svg, nav, footer, header").forEach(function(el) { el.remove(); });
+        const text = (doc.body && doc.body.innerText ? doc.body.innerText : "").replace(/\s+/g, " ").trim();
+        if (text.length > 250) return text;
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // --- GEMINI API Z AUTOMATYCZNYM FALLBACKIEM MODELI ---
+
+  async function callGemini(promptText) {
+    const apiKey = localStorage.getItem("jp_api_key");
+    if (!apiKey) {
+      alert("Najpierw wpisz swój klucz Google Gemini API w zakładce 'Baza / CV'!");
+      throw new Error("Brak klucza API");
+    }
+
+    let lastError = "Nieznany błąd API";
+
+    for (let i = 0; i < MODELS_PRIORITY.length; i++) {
+      const model = MODELS_PRIORITY[i];
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }]
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          return (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0].text) || "Brak odpowiedzi z modelu.";
+        }
+
+        const errData = await response.json().catch(function() { return {}; });
+        lastError = (errData.error && errData.error.message) || ("Błąd HTTP " + response.status);
+
+        if (response.status === 503 || response.status === 429) {
+          continue;
+        }
+        throw new Error(lastError);
+      } catch (err) {
+        lastError = err.message;
+      }
+    }
+
+    throw new Error("Wszystkie modele są chwilowo przeciążone (" + lastError + "). Odczekaj 10 sekund i kliknij ponownie.");
+  }
+
+  function clearOfferFields() {
+    document.getElementById("offer-url").value = "";
+    document.getElementById("offer-text").value = "";
+    document.getElementById("analysis-output-card").style.display = "none";
+  }
+
+  function clearCvOfferFields() {
+    document.getElementById("cv-offer-input").value = "";
+    document.getElementById("cv-prefs").value = "";
+    document.getElementById("cv-output-card").style.display = "none";
+  }
+
+  async function runOfferAnalysis() {
+    const offerUrl = document.getElementById("offer-url").value.trim();
+    let offerText = document.getElementById("offer-text").value.trim();
+    const loader = document.getElementById("loader-analyze");
+
+    if (!offerText && !offerUrl) {
+      alert("Wklej link do ogłoszenia lub jego treść.");
+      return;
+    }
+
+    loader.style.display = "block";
+
+    if (!offerText && offerUrl) {
+      loader.textContent = "⏳ Próbuję pobrać treść ogłoszenia z linku...";
+      const fetched = await tryFetchOfferFromUrl(offerUrl);
+      if (fetched) {
+        offerText = fetched;
+        document.getElementById("offer-text").value = fetched.slice(0, 6000);
+      } else {
+        loader.style.display = "none";
+        loader.textContent = "⏳ Analizuję ogłoszenie przez Gemini AI...";
+        alert("Nie udało się automatycznie odczytać treści z tego linku (portal blokuje pobieranie). Wklej treść ogłoszenia ręcznie w pole poniżej i kliknij ponownie.");
+        return;
+      }
+    }
+
+    loader.textContent = "⏳ Analizuję ogłoszenie przez Gemini AI...";
+
+    const prompt = "Jesteś precyzyjnym analitykiem ofert pracy (JobPilot AI). Przeanalizuj poniższe ogłoszenie w języku polskim. Opieraj się WYŁĄCZNIE na tekście ogłoszenia (nie dopowiadaj faktów; jeśli czegoś brakuje wpisz \"Nie podano w ogłoszeniu\").\n\n" +
+      "Użyj struktury:\n" +
+      "### A. PODSTAWOWE INFORMACJE\n" +
+      "- Nazwa stanowiska: ...\n" +
+      "- Pracodawca: ...\n" +
+      "- Lokalizacja: ...\n" +
+      "- Tryb pracy: ...\n" +
+      "- Rodzaj umowy: ...\n" +
+      "- Wynagrodzenie: ...\n\n" +
+      "### B. WYMAGANIA\n" +
+      "- Najważniejsze wymagania: ...\n" +
+      "- Umiejętności techniczne: ...\n" +
+      "- Wymagane doświadczenie: ...\n\n" +
+      "### C. OBOWIĄZKI\n" +
+      "- Główne zadania: ...\n\n" +
+      "### D. PODSUMANIE AI\n" +
+      "- Na czym polega stanowisko? (2 zdania)\n" +
+      "- Trzy najważniejsze wymagania: (1, 2, 3)\n" +
+      "- Na co kandydat powinien zwrócić uwagę? ...\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 15000);
+
+    try {
+      const result = await callGemini(prompt);
+      lastAnalysisText = result;
+      lastRawOfferText = offerText;
+
+      document.getElementById("analysis-result").textContent = result;
+      document.getElementById("analysis-output-card").style.display = "block";
+
+      const posMatch = result.match(/Nazwa stanowiska:\s*(.+)/i);
+      const compMatch = result.match(/Pracodawca:\s*(.+)/i);
+      const salMatch = result.match(/Wynagrodzenie:\s*(.+)/i);
+
+      document.getElementById("save-pos").value = (posMatch && posMatch[1].indexOf("Nie podano") === -1) ? posMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-comp").value = (compMatch && compMatch[1].indexOf("Nie podano") === -1) ? compMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-sal-off").value = (salMatch && salMatch[1].indexOf("Nie podano") === -1) ? salMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-sal-exp").value = "";
+    } catch (e) {
+      alert("Błąd analizy: " + e.message);
+    } finally {
+      loader.style.display = "none";
+    }
+  }
+
+  // --- BAZA OFERT (LOCALSTORAGE + AUTO-SYNC) ---
+
+  function getDb() {
+    try { return JSON.parse(localStorage.getItem("jp_applications_db") || "[]"); }
+    catch (e) { return []; }
+  }
+
+  function setDb(list) {
+    localStorage.setItem("jp_applications_db", JSON.stringify(list));
+    if (getSyncConfig().url && getSyncConfig().key) pushToCloud(false);
+  }
+
+  function saveCurrentOffer() {
+    const pos = document.getElementById("save-pos").value.trim() || "Nieznane stanowisko";
+    const comp = document.getElementById("save-comp").value.trim() || "Nieznana firma";
+    const salOff = document.getElementById("save-sal-off").value.trim();
+    const salExp = document.getElementById("save-sal-exp").value.trim();
+    const url = document.getElementById("offer-url").value.trim();
+    const status = document.getElementById("save-status").value;
+    const notes = document.getElementById("save-notes").value.trim();
+
+    const db = getDb();
+    const now = new Date().toISOString().slice(0, 16).replace("T", " ");
+    db.unshift({
+      id: Date.now(),
+      created_at: now,
+      position: pos,
+      company: comp,
+      salary_offered: salOff,
+      expected_salary: salExp,
+      url: url,
+      status: status,
+      notes: notes,
+      analysis_text: lastAnalysisText,
+      generated_cv: ""
+    });
+
+    setDb(db);
+    alert("Zapisano ofertę: " + pos + " (" + comp + ") w Historii!");
+  }
+
+  // --- GENERATOR SUPER-CV ---
+
+  async function runCvMatch() {
+    const combinedCv = getSelectedCombinedCvText();
+    const offerText = document.getElementById("cv-offer-input").value.trim();
+    if (!combinedCv) { alert("Zaznacz przynajmniej jedno CV na liście powyżej."); return; }
+    if (!offerText) { alert("Wklej treść ogłoszenia."); return; }
+
+    const loader = document.getElementById("loader-cv");
+    loader.style.display = "block";
+
+    const prompt = "Jesteś doradcą rekrutacyjnym (JobPilot AI). Porównaj wybrane pliki CV kandydata z ogłoszeniem. Bazuj WYŁĄCZNIE na prawdziwych faktach z CV.\n" +
+      "Jeśli w CV pokrywają się roczniki lub występuje ta sama firma w różnych wariantach, wskaż jak scalić je w jedną spójną pozycję.\n" +
+      "Podaj:\n" +
+      "1. CO POKAZAĆ, A CO UKRYĆ (oraz scalenie nakładających się roczników / tej samej firmy)\n" +
+      "2. ZGODNE KOMPETENCJE I ATUTY\n" +
+      "3. BRAKUJĄCE KOMPETENCJE (LUKI)\n" +
+      "4. JAK PRZEFORMUŁOWAĆ OPISY POD SŁOWA KLUCZOWE Z OFERTY\n\n" +
+      "WYBRANE CV KANDYDATA:\n" + combinedCv.slice(0, 16000) + "\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 12000);
+
+    try {
+      const res = await callGemini(prompt);
+      lastGeneratedCvText = res;
+      document.getElementById("cv-output-title").textContent = "Rekomendacja selekcji i dopasowania CV";
+      document.getElementById("cv-result").textContent = res;
+      document.getElementById("cv-output-card").style.display = "block";
+      document.getElementById("attach-cv-section").style.display = "none";
+    } catch (e) {
+      alert("Błąd: " + e.message);
+    } finally {
+      loader.style.display = "none";
+    }
+  }
+
+  async function runCvGenerate() {
+    const combinedCv = getSelectedCombinedCvText();
+    const offerText = document.getElementById("cv-offer-input").value.trim();
+    const prefs = document.getElementById("cv-prefs").value.trim();
+    if (!combinedCv) { alert("Zaznacz przynajmniej jedno CV na liście powyżej."); return; }
+    if (!offerText) { alert("Wklej treść ogłoszenia."); return; }
+
+    const loader = document.getElementById("loader-cv");
+    loader.style.display = "block";
+
+    const rodoPl = "Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO).";
+    const rodoEn = "I hereby give consent for my personal data included in my application to be processed for the purposes of the recruitment process under the European Parliament's and Council of the European Union Regulation on the Protection of Natural Persons as of 27 April 2016, with regard to the processing of personal data and on the free movement of such data, and repealing Directive 95/46/EC (Data Protection Directive).";
+
+    const prompt = "Jesteś ekspertem CV i systemów ATS (JobPilot AI). Połącz fakty ze wszystkich wybranych CV i stwórz JEDNO GOTOWE SUPER-CV pod tę ofertę.\n\n" +
+      "ZASADY KRYTYCZNE:\n" +
+      "1. DANE OSOBOWE BEZ MIASTA: Wyciągnij z CV prawdziwe Imię i nazwisko, telefon, e-mail i LinkedIn. NIE WPISUJ MIASTA / LOKALIZACJI / ADRESU w nagłówku CV.\n" +
+      "2. NAKŁADAJĄCE SIĘ ROCZNIKI I TA SAMA FIRMA: Jeśli jakieś roczniki się pokrywają, a tym bardziej jeśli dotyczą tej samej firmy, NIGDY nie dubluj firmy — scal je w jedną spójną pozycję i wybierz stanowisko oraz kompetencje najlepiej pasujące do oferty.\n" +
+      "3. FAKTY ZERO HALUCYNACJI: Bazuj wyłącznie na prawdziwych faktach z CV. Pomiń niezwiązane branże.\n" +
+      "4. POGRUBIENIE STANOWISK: Przy każdej pozycji doświadczenia zapisz stanowisko pogrubione: **Nazwa stanowiska** | Nazwa firmy | Daty\n" +
+      "5. JĘZYK: Całe CV — wraz ze wszystkimi nagłówkami sekcji oraz klauzulą RODO — napisz WYŁĄCZNIE w języku ogłoszenia o pracę (angielski jeśli oferta po angielsku, polski jeśli po polsku).\n" +
+      "6. KLAUZULA RODO NA DOLE CV (przed linią ---):\n" +
+      "   - Polski: \"" + rodoPl + "\"\n" +
+      "   - Angielski: \"" + rodoEn + "\"\n\n" +
+      "Struktura:\n" +
+      "# [IMIĘ I NAZWISKO Z CV]\n" +
+      "**[Docelowa nazwa stanowiska — w języku ogłoszenia]**\n" +
+      "[Telefon | E-mail | LinkedIn — BEZ miasta]\n\n" +
+      "## [Podsumowanie Zawodowe / Professional Summary]\n" +
+      "## [Kluczowe Kompetencje / Core Skills]\n" +
+      "## [Doświadczenie Zawodowe / Relevant Experience]\n" +
+      "**Nazwa stanowiska** | Nazwa firmy | Daty\n" +
+      "- obowiązek / osiągnięcie\n" +
+      "## [Wykształcenie i Certyfikaty / Education & Certifications]\n\n" +
+      "[Klauzula RODO w języku ogłoszenia]\n\n" +
+      "---\n" +
+      "*(Notatka dla kandydata po polsku: \"Zastosowana selekcja: [krótko co połączono i jak rozwiązano nakładające się roczniki]\")*\n\n" +
+      "WYTYCZNE KANDYDATA: " + (prefs || "Brak dodatkowych uwag.") + "\n\n" +
+      "WYBRANE CV:\n" + combinedCv.slice(0, 16000) + "\n\n" +
+      "OGŁOSZENIE:\n" + offerText.slice(0, 12000);
+
+    try {
+      const res = await callGemini(prompt);
+      lastGeneratedCvText = res;
+      lastGeneratedPosition = extractPositionFromCv(res);
+      document.getElementById("cv-output-title").textContent = "Wygenerowane Super-CV ATS (gotowe do pobrania)";
+      document.getElementById("cv-result").textContent = res;
+      document.getElementById("cv-output-card").style.display = "block";
+      document.getElementById("attach-cv-section").style.display = "block";
+      populateOfferSelect();
+    } catch (e) {
+      alert("Błąd: " + e.message);
+    } finally {
+      loader.style.display = "none";
+    }
+  }
+
+  function extractPositionFromCv(cvText) {
+    const lines = cvText.split(/\r?\n/);
+    for (let i = 0; i < Math.min(lines.length, 6); i++) {
+      const match = lines[i].trim().match(/^\*\*(.+?)\*\*$/);
+      if (match && match[1]) return match[1].trim();
+    }
+    return document.getElementById("save-pos").value.trim() || "Stanowisko";
+  }
+
+  function sanitizeFilenamePart(str) {
+    return String(str || "Stanowisko").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  }
+
+  function copyCvToClipboard() {
+    if (!lastGeneratedCvText) return;
+    navigator.clipboard.writeText(lastGeneratedCvText).then(function() { alert("Skopiowano tekst CV do schowka!"); });
+  }
+
+  function markdownToInnerHtml(mdText) {
+    const lines = mdText.split(/\r?\n/);
+    let htmlBody = "";
+    let inList = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim();
+      if (line === "---") break;
+      if (!line) { if (inList) { htmlBody += "</ul>"; inList = false; } continue; }
+
+      const formatBold = function(str) { return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); };
+
+      if (line.indexOf("# ") === 0) {
+        if (inList) { htmlBody += "</ul>"; inList = false; }
+        htmlBody += '<h1 style="font-size:17pt; margin:0 0 3pt 0; color:#111;">' + formatBold(line.slice(2)) + '</h1>';
+      } else if (line.indexOf("## ") === 0) {
+        if (inList) { htmlBody += "</ul>"; inList = false; }
+        htmlBody += '<h2 style="font-size:12pt; border-bottom:1px solid #999; padding-bottom:2pt; margin:11pt 0 4pt 0; color:#111; text-transform:uppercase;">' + formatBold(line.slice(3)) + '</h2>';
+      } else if (line.indexOf("- ") === 0 || line.indexOf("* ") === 0) {
+        if (!inList) { htmlBody += "<ul style='margin:3pt 0 6pt 18pt; padding:0;'>"; inList = true; }
+        htmlBody += '<li style="margin-bottom:2pt;">' + formatBold(line.slice(2)) + '</li>';
+      } else {
+        if (inList) { htmlBody += "</ul>"; inList = false; }
+        htmlBody += '<p style="margin:3pt 0;">' + formatBold(line) + '</p>';
+      }
+    }
+    if (inList) htmlBody += "</ul>";
+    return htmlBody;
+  }
+
+  function downloadCvDoc(customText, customFilename) {
+    const sourceText = customText || lastGeneratedCvText;
+    if (!sourceText) return;
+    const htmlDoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;line-height:1.38;color:#111;}</style></head><body>' + markdownToInnerHtml(sourceText) + '</body></html>';
+    const blob = new Blob(["\uFEFF" + htmlDoc], { type: "application/msword;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const posName = sanitizeFilenamePart(lastGeneratedPosition || extractPositionFromCv(sourceText));
+    a.download = customFilename || ("Damian Kopka - " + posName + " - CV.doc");
+    a.click();
+  }
+
+  function downloadCvPdf(customText, customFilename) {
+    const sourceText = customText || lastGeneratedCvText;
+    if (!sourceText) return;
+    if (typeof html2pdf === "undefined") {
+      alert("Biblioteka PDF nie została załadowana (sprawdź połączenie z internetem). Możesz pobrać wersję Word (.doc).");
+      return;
+    }
+
+    const posName = sanitizeFilenamePart(lastGeneratedPosition || extractPositionFromCv(sourceText));
+    const filename = customFilename || ("Damian Kopka - " + posName + " - CV.pdf");
+
+    const wrapper = document.createElement("div");
+    wrapper.style.padding = "12px 16px";
+    wrapper.style.background = "#ffffff";
+    wrapper.style.color = "#111111";
+    wrapper.style.fontFamily = "Calibri, Arial, sans-serif";
+    wrapper.style.fontSize = "10.5pt";
+    wrapper.style.lineHeight = "1.38";
+    wrapper.innerHTML = markdownToInnerHtml(sourceText);
+
+    html2pdf().set({
+      margin:      [12, 12, 12, 12],
+      filename:    filename,
+      image:       { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF:       { unit: "mm", format: "a4", orientation: "portrait" }
+    }).from(wrapper).save();
+  }
+
+  function populateOfferSelect() {
+    const db = getDb();
+    const sel = document.getElementById("attach-offer-select");
+    sel.innerHTML = "";
+    if (db.length === 0) {
+      sel.innerHTML = '<option value="">(Brak zapisanych ofert w Historii)</option>';
+      return;
+    }
+    db.forEach(function(item) {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.position + " — " + item.company + " [" + item.status + "]";
+      sel.appendChild(opt);
+    });
+  }
+
+  function attachCvToSelectedOffer() {
+    const targetId = Number(document.getElementById("attach-offer-select").value);
+    if (!targetId || !lastGeneratedCvText) return;
+    const db = getDb();
+    const idx = db.findIndex(function(x) { return x.id === targetId; });
+    if (idx !== -1) {
+      db[idx].generated_cv = lastGeneratedCvText;
+      setDb(db);
+      alert("Przypisano wygenerowane CV do wybranej oferty w Historii!");
+    }
+  }
+
+  // --- HISTORIA APLIKACJI (ZWIJANE KAFELKI) ---
+
+  function renderHistory() {
+    const db = getDb();
+    const filter = document.getElementById("filter-status").value;
+    const statuses = ["Zapisana", "Aplikowano", "Rozmowa", "Oferta", "Odrzucona"];
+
+    document.getElementById("stats-bar").innerHTML = statuses.map(function(st) {
+      const cnt = db.filter(function(x) { return x.status === st; }).length;
+      return '<div class="stat-box"><strong>' + cnt + '</strong><span>' + st + '</span></div>';
+    }).join("");
+
+    const filtered = filter === "Wszystkie" ? db : db.filter(function(x) { return x.status === filter; });
+    const listEl = document.getElementById("history-list");
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="card"><p class="small-note">Brak ofert w tej kategorii.</p></div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function(item) {
+      const hasCv = item.generated_cv && item.generated_cv.trim().length > 0;
+      const salOff = item.salary_offered || "";
+      const salExp = item.expected_salary || "";
+
+      return '<details class="history-card">' +
+        '<summary>' +
+          '<div class="summary-left">' +
+            '<div class="summary-title">' + escapeHtml(item.position) + '</div>' +
+            '<div class="summary-sub">' + escapeHtml(item.company) + ' • ' + item.created_at + '</div>' +
+          '</div>' +
+          '<span class="badge badge-' + item.status + '">' + item.status + '</span>' +
+        '</summary>' +
+        '<div class="history-body">' +
+          ((salOff || salExp) ? '<div style="margin-bottom:8px;">' +
+            (salOff ? '<span class="money-pill">💵 Widełki: ' + escapeHtml(salOff) + '</span>' : '') +
+            (salExp ? '<span class="money-pill">💰 Moja stawka: ' + escapeHtml(salExp) + '</span>' : '') +
+          '</div>' : '') +
+          (item.url ? '<div style="margin-bottom:10px;"><a href="' + escapeHtml(item.url) + '" target="_blank" style="color:#60a5fa; font-size:13px; word-break:break-all;">🔗 Otwórz ogłoszenie</a></div>' : '') +
+          '<div class="grid-2">' +
+            '<div><label>💵 Widełki z ogłoszenia</label><input type="text" value="' + escapeHtml(salOff) + '" placeholder="Brak" onchange="updateItemField(' + item.id + ', \'salary_offered\', this.value)" /></div>' +
+            '<div><label>💰 Moja podana stawka</label><input type="text" value="' + escapeHtml(salExp) + '" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(' + item.id + ', \'expected_salary\', this.value)" /></div>' +
+          '</div>' +
+          '<select onchange="updateItemField(' + item.id + ', \'status\', this.value)" style="margin-bottom:8px;">' +
+            statuses.map(function(st) { return '<option value="' + st + '"' + (item.status === st ? ' selected' : '') + '>Status: ' + st + '</option>'; }).join("") +
+          '</select>' +
+          '<input type="text" value="' + escapeHtml(item.notes || "") + '" placeholder="Dodaj notatkę..." onchange="updateItemField(' + item.id + ', \'notes\', this.value)" style="margin-bottom:10px;" />' +
+          (hasCv ? '<div class="btn-row" style="margin-bottom:10px;"><button type="button" class="btn-pdf" onclick="downloadSavedHistoryCvPdf(' + item.id + ')">📕 PDF</button><button type="button" class="btn-primary" onclick="downloadSavedHistoryCvDoc(' + item.id + ')">📄 Word (.doc)</button></div>' : '') +
+          '<details style="margin-top:4px;">' +
+            '<summary style="cursor:pointer; color:var(--accent); font-size:13px; font-weight:600;">' +
+              (hasCv ? '📄 Podgląd zapamiętanego CV i analizy AI' : '🔍 Pokaż analizę AI (brak przypisanego CV)') +
+            '</summary>' +
+            (hasCv ? '<div style="margin-top:10px;"><label>Zapamiętane CV dla tej oferty:</label><div class="result-box">' + escapeHtml(item.generated_cv) + '</div><button type="button" class="btn-secondary" style="margin-top:6px;" onclick="copySavedCv(' + item.id + ')">📋 Kopiuj tekst CV</button></div>' : '') +
+            '<div style="margin-top:10px;"><label>Analiza ogłoszenia:</label><div class="result-box">' + escapeHtml(item.analysis_text || "") + '</div></div>' +
+          '</details>' +
+          '<button type="button" class="btn-danger" style="margin-top:10px; padding:8px;" onclick="deleteItem(' + item.id + ')">🗑️ Usuń wpis</button>' +
+        '</div>' +
+      '</details>';
+    }).join("");
+  }
+
+  function updateItemField(id, field, value) {
+    const db = getDb();
+    const idx = db.findIndex(function(x) { return x.id === id; });
+    if (idx !== -1) {
+      db[idx][field] = value;
+      setDb(db);
+      if (field !== "notes") renderHistory();
+    }
+  }
+
+  function copySavedCv(id) {
+    const item = getDb().find(function(x) { return x.id === id; });
+    if (item && item.generated_cv) navigator.clipboard.writeText(item.generated_cv).then(function() { alert("Skopiowano zapamiętane CV do schowka!"); });
+  }
+
+  function downloadSavedHistoryCvDoc(id) {
+    const item = getDb().find(function(x) { return x.id === id; });
+    if (item && item.generated_cv) downloadCvDoc(item.generated_cv, "Damian Kopka - " + sanitizeFilenamePart(item.position) + " - CV.doc");
+  }
+
+  function downloadSavedHistoryCvPdf(id) {
+    const item = getDb().find(function(x) { return x.id === id; });
+    if (item && item.generated_cv) downloadCvPdf(item.generated_cv, "Damian Kopka - " + sanitizeFilenamePart(item.position) + " - CV.pdf");
+  }
+
+  function deleteItem(id) {
+    if (!confirm("Usunąć tę ofertę z historii?")) return;
+    setDb(getDb().filter(function(x) { return x.id !== id; }));
+    renderHistory();
+  }
+
+  // --- EKSPORT I IMPORT RĘCZNY ---
+
+  function exportDatabaseJson() {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      applications: getDb(),
+      saved_cvs: getSavedCvs()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "JobPilot_Baza_" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  }
+
+  function importDatabaseJson(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        const importedApps = Array.isArray(parsed) ? parsed : (parsed.applications || []);
+        const importedCvs = Array.isArray(parsed.saved_cvs) ? parsed.saved_cvs : [];
+
+        const currentDb = getDb();
+        const existingAppIds = new Set(currentDb.map(function(x) { return x.id; }));
+        let addedApps = 0;
+
+        importedApps.forEach(function(item) {
+          if (!existingAppIds.has(item.id)) { currentDb.push(item); addedApps++; }
+        });
+        currentDb.sort(function(a, b) { return b.id - a.id; });
+        setDb(currentDb);
+
+        const currentCvs = getSavedCvs();
+        const existingCvIds = new Set(currentCvs.map(function(x) { return x.id; }));
+        let addedCvs = 0;
+        importedCvs.forEach(function(cv) {
+          if (!existingCvIds.has(cv.id)) { currentCvs.push(cv); addedCvs++; }
+        });
+        setSavedCvs(currentCvs);
+
+        renderCvLists();
+        renderHistory();
+        alert("Import zakończony! Dodano ofert: " + addedApps + ", wariantów CV: " + addedCvs + ".");
+      } catch (err) {
+        alert("Błąd importu pliku: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function exportExcelCsv() {
+    const db = getDb();
+    if (db.length === 0) { alert("Brak danych do eksportu."); return; }
+    const sep = ";";
+    const lines = [[
+      "Data", "Stanowisko", "Firma", "Status",
+      "Widełki z ogłoszenia", "Moja podana stawka", "CV gotowe", "Link", "Notatki"
+    ].join(sep)];
+
+    db.forEach(function(r) {
+      const hasCv = (r.generated_cv && r.generated_cv.trim()) ? "TAK" : "NIE";
+      const row = [
+        r.created_at, r.position, r.company, r.status,
+        r.salary_offered || "", r.expected_salary || "", hasCv, r.url || "", r.notes || ""
+      ].map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; });
+      lines.push(row.join(sep));
+    });
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "JobPilot_Excel_" + new Date().toISOString().slice(0, 10) + ".csv";
+    a.click();
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "\x26amp;")
+      .replace(/</g, "\x26lt;")
+      .replace(/>/g, "\x26gt;")
+      .replace(/"/g, "\x26quot;");
+  }
+</script>
+
+</body>
+</html>
