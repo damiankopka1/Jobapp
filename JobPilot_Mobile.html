@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>JobPilot AI Mobile V6.8</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>JobPilot AI Mobile V6.9</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
@@ -41,6 +44,7 @@
       font-size: 19px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
       color: var(--accent);
     }
@@ -50,6 +54,18 @@
       font-size: 12px;
       color: var(--muted);
     }
+
+    .sync-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .sync-ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .sync-busy { background: rgba(234, 179, 8, 0.2); color: #fde047; }
+    .sync-err { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 
     .top-nav {
       display: grid;
@@ -122,36 +138,17 @@
       gap: 10px;
     }
 
-    details.history-card > summary::-webkit-details-marker {
-      display: none;
-    }
+    details.history-card > summary::-webkit-details-marker { display: none; }
 
     details.history-card[open] > summary {
       border-bottom: 1px solid var(--border);
       background: rgba(15, 23, 42, 0.35);
     }
 
-    .history-body {
-      padding: 12px 14px 14px;
-    }
-
-    .summary-left {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .summary-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text);
-      line-height: 1.3;
-    }
-
-    .summary-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
+    .history-body { padding: 12px 14px 14px; }
+    .summary-left { flex: 1; min-width: 0; }
+    .summary-title { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .summary-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
     label {
       display: block;
@@ -295,8 +292,11 @@
 <body>
 
 <header>
-  <h1>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">Mobile V6.8</span></h1>
-  <p>Biblioteka Multi-CV • Super-CV ATS (.doc / .pdf) • Tracker stawek</p>
+  <h1>
+    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V6.9</span></span>
+    <span id="sync-status-badge" class="sync-badge">Offline</span>
+  </h1>
+  <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive</p>
 </header>
 
 <nav class="top-nav" id="main-nav">
@@ -344,21 +344,13 @@
       <label>Zapisz w Historii aplikacji</label>
 
       <div class="grid-2">
-        <div>
-          <input type="text" id="save-pos" placeholder="Nazwa stanowiska" />
-        </div>
-        <div>
-          <input type="text" id="save-comp" placeholder="Nazwa firmy" />
-        </div>
+        <div><input type="text" id="save-pos" placeholder="Nazwa stanowiska" /></div>
+        <div><input type="text" id="save-comp" placeholder="Nazwa firmy" /></div>
       </div>
 
       <div class="grid-2">
-        <div>
-          <input type="text" id="save-sal-off" placeholder="💵 Widełki z ogłoszenia" />
-        </div>
-        <div>
-          <input type="text" id="save-sal-exp" placeholder="💰 Moja podana stawka" />
-        </div>
+        <div><input type="text" id="save-sal-off" placeholder="💵 Widełki z ogłoszenia" /></div>
+        <div><input type="text" id="save-sal-exp" placeholder="💰 Moja podana stawka" /></div>
       </div>
 
       <select id="save-status">
@@ -435,7 +427,7 @@
     <div id="history-list"></div>
   </div>
 
-  <!-- ZAKŁADKA 4: BIBLIOTEKA CV, KLUCZ API I SYNCHRONIZACJA -->
+  <!-- ZAKŁADKA 4: BIBLIOTEKA CV, KLUCZ API I AUTO-SYNC GOOGLE DRIVE -->
   <div id="tab-settings" class="tab-content">
     <div class="card">
       <label for="api-key-input">1. Klucz Google Gemini API</label>
@@ -445,8 +437,22 @@
     </div>
 
     <div class="card">
-      <label>2. Twoja biblioteka CV (zapisywana na stałe na telefonie)</label>
-      <p class="small-note">Dodaj wszystkie swoje dotychczasowe CV (np. różne branże lub wersje PL/EN). Przy generowaniu wybierzesz, które połączyć.</p>
+      <label>2. Automatyczna synchronizacja (Google Drive / Apps Script)</label>
+      <p class="small-note">Wklej URL aplikacji internetowej (kończący się na <code>/exec</code>) oraz swoje hasło <code>SECRET_KEY</code>, aby komputer i Safari zawsze korzystały z tej samej bazy.</p>
+
+      <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top:8px;" />
+      <input type="password" id="sync-key-input" placeholder="Twoje SECRET_KEY ze skryptu" />
+      <button type="button" class="btn-primary" onclick="saveSyncSettings()">💾 Zapisz ustawienia synchronizacji</button>
+
+      <div class="btn-row" style="margin-top:10px;">
+        <button type="button" class="btn-secondary" onclick="pullFromCloud(true)">🔄 Pobierz z Dysku</button>
+        <button type="button" class="btn-success" onclick="pushToCloud(true)">☁️ Wyślij na Dysk</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>3. Twoja biblioteka CV</label>
+      <p class="small-note">Dodaj wszystkie swoje dotychczasowe CV. Przy włączonej synchronizacji trafią automatycznie na drugie urządzenie.</p>
 
       <input type="text" id="new-cv-name" placeholder="Nazwa wariantu (np. CV_IT_PM_2026)" style="margin-top:8px;" />
       <textarea id="new-cv-text" rows="6" placeholder="Wklej pełny tekst tego CV (wraz z imieniem, telefonem, mailem, LinkedIn, firmami i datami)..."></textarea>
@@ -456,10 +462,8 @@
     </div>
 
     <div class="card">
-      <label>3. Synchronizacja z Google Drive / Komputerem</label>
-      <p class="small-note">Eksportuj plik bazy (.json) (zawiera oferty, stawki i bibliotekę CV), aby przenieść dane na inne urządzenie.</p>
-
-      <div class="btn-row" style="margin-top:10px;">
+      <label>4. Ręczna kopia zapasowa / eksport (.json / .csv)</label>
+      <div class="btn-row" style="margin-top:6px;">
         <button type="button" class="btn-success" onclick="exportDatabaseJson()">📤 Eksportuj bazę (.json)</button>
         <button type="button" class="btn-secondary" onclick="exportExcelCsv()">📊 Eksportuj Excel (.csv)</button>
       </div>
@@ -482,19 +486,25 @@
 
   document.addEventListener("DOMContentLoaded", function() {
     document.getElementById("api-key-input").value = localStorage.getItem("jp_api_key") || "";
+    document.getElementById("sync-url-input").value = localStorage.getItem("jp_sync_url") || "";
+    document.getElementById("sync-key-input").value = localStorage.getItem("jp_sync_key") || "";
+
     initNavigation();
     migrateLegacyMasterCv();
     renderCvLists();
     renderHistory();
+
+    // Na starcie NAJPIERW pobieramy najnowszą bazę z Dysku Google (jeśli skonfigurowane)
+    if (getSyncConfig().url && getSyncConfig().key) {
+      pullFromCloud(false);
+    }
   });
 
   function initNavigation() {
-    const buttons = document.querySelectorAll("#main-nav .nav-btn");
-    buttons.forEach(function(btn) {
+    document.querySelectorAll("#main-nav .nav-btn").forEach(function(btn) {
       btn.addEventListener("click", function(e) {
         e.preventDefault();
-        const tabId = btn.getAttribute("data-tab");
-        switchTab(tabId, btn);
+        switchTab(btn.getAttribute("data-tab"), btn);
       });
     });
   }
@@ -505,7 +515,7 @@
       const list = getSavedCvs();
       if (list.length === 0) {
         list.push({ id: Date.now(), name: "Master_CV_Domyślne", text: oldSingle.trim() });
-        setSavedCvs(list);
+        localStorage.setItem("jp_saved_cvs_list", JSON.stringify(list));
       }
       localStorage.removeItem("jp_master_cv");
     }
@@ -523,18 +533,103 @@
       renderCvLists();
       populateOfferSelect();
       const offerField = document.getElementById("cv-offer-input");
-      if (!offerField.value.trim() && lastRawOfferText) {
-        offerField.value = lastRawOfferText;
-      }
+      if (!offerField.value.trim() && lastRawOfferText) offerField.value = lastRawOfferText;
     }
     if (tabId === "history") renderHistory();
     if (tabId === "settings") renderCvLists();
   }
 
   function saveApiKey() {
-    const key = document.getElementById("api-key-input").value.trim();
-    localStorage.setItem("jp_api_key", key);
+    localStorage.setItem("jp_api_key", document.getElementById("api-key-input").value.trim());
     alert("Zapisano klucz Gemini API w pamięci telefonu!");
+  }
+
+  // --- AUTO-SYNCHRONIZACJA GOOGLE DRIVE (APPS SCRIPT) ---
+
+  function getSyncConfig() {
+    return {
+      url: (localStorage.getItem("jp_sync_url") || "").trim(),
+      key: (localStorage.getItem("jp_sync_key") || "").trim()
+    };
+  }
+
+  function setSyncBadge(text, stateClass) {
+    const el = document.getElementById("sync-status-badge");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "sync-badge" + (stateClass ? (" " + stateClass) : "");
+  }
+
+  function saveSyncSettings() {
+    const url = document.getElementById("sync-url-input").value.trim();
+    const key = document.getElementById("sync-key-input").value.trim();
+    localStorage.setItem("jp_sync_url", url);
+    localStorage.setItem("jp_sync_key", key);
+    if (url && key) {
+      pullFromCloud(true);
+    } else {
+      setSyncBadge("Offline", "");
+      alert("Wyczyszczono ustawienia synchronizacji.");
+    }
+  }
+
+  async function pullFromCloud(showAlert) {
+    const cfg = getSyncConfig();
+    if (!cfg.url || !cfg.key) {
+      if (showAlert) alert("Najpierw wpisz URL (/exec) i SECRET_KEY w zakładce Baza / CV.");
+      return;
+    }
+    setSyncBadge("⏳ Pobieranie...", "sync-busy");
+    try {
+      const res = await fetch(cfg.url + "?key=" + encodeURIComponent(cfg.key), { method: "GET" });
+      const data = await res.json();
+      if (data && data.error) throw new Error(data.error);
+
+      if (Array.isArray(data.applications)) {
+        localStorage.setItem("jp_applications_db", JSON.stringify(data.applications));
+      } else if (Array.isArray(data)) {
+        localStorage.setItem("jp_applications_db", JSON.stringify(data));
+      }
+      if (Array.isArray(data.saved_cvs)) {
+        localStorage.setItem("jp_saved_cvs_list", JSON.stringify(data.saved_cvs));
+      }
+
+      renderCvLists();
+      renderHistory();
+      setSyncBadge("✓ Sync OK", "sync-ok");
+      if (showAlert) alert("Pobrano najnowszą bazę z Dysku Google!");
+    } catch (err) {
+      setSyncBadge("Błąd Sync", "sync-err");
+      if (showAlert) alert("Błąd pobierania z Dysku: " + err.message);
+    }
+  }
+
+  async function pushToCloud(showAlert) {
+    const cfg = getSyncConfig();
+    if (!cfg.url || !cfg.key) {
+      if (showAlert) alert("Najpierw wpisz URL (/exec) i SECRET_KEY w zakładce Baza / CV.");
+      return;
+    }
+    setSyncBadge("⏳ Wysyłanie...", "sync-busy");
+    const payloadData = {
+      updated_at: new Date().toISOString(),
+      applications: getDb(),
+      saved_cvs: getSavedCvs()
+    };
+    try {
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        body: JSON.stringify({ key: cfg.key, data: payloadData })
+      });
+      const result = await res.json();
+      if (result && result.error) throw new Error(result.error);
+
+      setSyncBadge("✓ Sync OK", "sync-ok");
+      if (showAlert) alert("Wysłano aktualną bazę na Dysk Google!");
+    } catch (err) {
+      setSyncBadge("Błąd Sync", "sync-err");
+      if (showAlert) alert("Błąd wysyłania na Dysk: " + err.message);
+    }
   }
 
   // --- BIBLIOTEKA MULTI-CV ---
@@ -546,6 +641,7 @@
 
   function setSavedCvs(list) {
     localStorage.setItem("jp_saved_cvs_list", JSON.stringify(list));
+    if (getSyncConfig().url && getSyncConfig().key) pushToCloud(false);
   }
 
   function addSavedCv() {
@@ -628,9 +724,7 @@
         const doc = parser.parseFromString(html, "text/html");
         doc.querySelectorAll("script, style, noscript, svg, nav, footer, header").forEach(function(el) { el.remove(); });
         const text = (doc.body && doc.body.innerText ? doc.body.innerText : "").replace(/\s+/g, " ").trim();
-        if (text.length > 250) {
-          return text;
-        }
+        if (text.length > 250) return text;
       } catch (e) {}
     }
     return null;
@@ -747,7 +841,7 @@
     }
   }
 
-  // --- BAZA OFERT (LOCALSTORAGE) ---
+  // --- BAZA OFERT (LOCALSTORAGE + AUTO-SYNC) ---
 
   function getDb() {
     try { return JSON.parse(localStorage.getItem("jp_applications_db") || "[]"); }
@@ -756,6 +850,7 @@
 
   function setDb(list) {
     localStorage.setItem("jp_applications_db", JSON.stringify(list));
+    if (getSyncConfig().url && getSyncConfig().key) pushToCloud(false);
   }
 
   function saveCurrentOffer() {
@@ -787,7 +882,7 @@
     alert("Zapisano ofertę: " + pos + " (" + comp + ") w Historii!");
   }
 
-  // --- GENERATOR SUPER-CV (V6.8) ---
+  // --- GENERATOR SUPER-CV ---
 
   async function runCvMatch() {
     const combinedCv = getSelectedCombinedCvText();
@@ -881,29 +976,19 @@
   function extractPositionFromCv(cvText) {
     const lines = cvText.split(/\r?\n/);
     for (let i = 0; i < Math.min(lines.length, 6); i++) {
-      const trimmed = lines[i].trim();
-      const match = trimmed.match(/^\*\*(.+?)\*\*$/);
-      if (match && match[1]) {
-        return match[1].trim();
-      }
+      const match = lines[i].trim().match(/^\*\*(.+?)\*\*$/);
+      if (match && match[1]) return match[1].trim();
     }
-    const savePos = document.getElementById("save-pos").value.trim();
-    return savePos || "Stanowisko";
+    return document.getElementById("save-pos").value.trim() || "Stanowisko";
   }
 
   function sanitizeFilenamePart(str) {
-    return String(str || "Stanowisko")
-      .replace(/[\\/:*?"<>|]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 80);
+    return String(str || "Stanowisko").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   }
 
   function copyCvToClipboard() {
     if (!lastGeneratedCvText) return;
-    navigator.clipboard.writeText(lastGeneratedCvText).then(function() {
-      alert("Skopiowano tekst CV do schowka!");
-    });
+    navigator.clipboard.writeText(lastGeneratedCvText).then(function() { alert("Skopiowano tekst CV do schowka!"); });
   }
 
   function markdownToInnerHtml(mdText) {
@@ -914,14 +999,9 @@
     for (let i = 0; i < lines.length; i++) {
       let line = lines[i].trim();
       if (line === "---") break;
-      if (!line) {
-        if (inList) { htmlBody += "</ul>"; inList = false; }
-        continue;
-      }
+      if (!line) { if (inList) { htmlBody += "</ul>"; inList = false; } continue; }
 
-      const formatBold = function(str) {
-        return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      };
+      const formatBold = function(str) { return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); };
 
       if (line.indexOf("# ") === 0) {
         if (inList) { htmlBody += "</ul>"; inList = false; }
@@ -973,15 +1053,13 @@
     wrapper.style.lineHeight = "1.38";
     wrapper.innerHTML = markdownToInnerHtml(sourceText);
 
-    const opt = {
-      margin:       [12, 12, 12, 12],
-      filename:     filename,
-      image:        { type: "jpeg", quality: 0.98 },
-      html2canvas:  { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-      jsPDF:        { unit: "mm", format: "a4", orientation: "portrait" }
-    };
-
-    html2pdf().set(opt).from(wrapper).save();
+    html2pdf().set({
+      margin:      [12, 12, 12, 12],
+      filename:    filename,
+      image:       { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF:       { unit: "mm", format: "a4", orientation: "portrait" }
+    }).from(wrapper).save();
   }
 
   function populateOfferSelect() {
@@ -1019,8 +1097,7 @@
     const filter = document.getElementById("filter-status").value;
     const statuses = ["Zapisana", "Aplikowano", "Rozmowa", "Oferta", "Odrzucona"];
 
-    const statsBar = document.getElementById("stats-bar");
-    statsBar.innerHTML = statuses.map(function(st) {
+    document.getElementById("stats-bar").innerHTML = statuses.map(function(st) {
       const cnt = db.filter(function(x) { return x.status === st; }).length;
       return '<div class="stat-box"><strong>' + cnt + '</strong><span>' + st + '</span></div>';
     }).join("");
@@ -1053,19 +1130,11 @@
           '</div>' : '') +
           (item.url ? '<div style="margin-bottom:10px;"><a href="' + escapeHtml(item.url) + '" target="_blank" style="color:#60a5fa; font-size:13px; word-break:break-all;">🔗 Otwórz ogłoszenie</a></div>' : '') +
           '<div class="grid-2">' +
-            '<div>' +
-              '<label>💵 Widełki z ogłoszenia</label>' +
-              '<input type="text" value="' + escapeHtml(salOff) + '" placeholder="Brak" onchange="updateItemField(' + item.id + ', \'salary_offered\', this.value)" />' +
-            '</div>' +
-            '<div>' +
-              '<label>💰 Moja podana stawka</label>' +
-              '<input type="text" value="' + escapeHtml(salExp) + '" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(' + item.id + ', \'expected_salary\', this.value)" />' +
-            '</div>' +
+            '<div><label>💵 Widełki z ogłoszenia</label><input type="text" value="' + escapeHtml(salOff) + '" placeholder="Brak" onchange="updateItemField(' + item.id + ', \'salary_offered\', this.value)" /></div>' +
+            '<div><label>💰 Moja podana stawka</label><input type="text" value="' + escapeHtml(salExp) + '" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(' + item.id + ', \'expected_salary\', this.value)" /></div>' +
           '</div>' +
           '<select onchange="updateItemField(' + item.id + ', \'status\', this.value)" style="margin-bottom:8px;">' +
-            statuses.map(function(st) {
-              return '<option value="' + st + '"' + (item.status === st ? ' selected' : '') + '>Status: ' + st + '</option>';
-            }).join("") +
+            statuses.map(function(st) { return '<option value="' + st + '"' + (item.status === st ? ' selected' : '') + '>Status: ' + st + '</option>'; }).join("") +
           '</select>' +
           '<input type="text" value="' + escapeHtml(item.notes || "") + '" placeholder="Dodaj notatkę..." onchange="updateItemField(' + item.id + ', \'notes\', this.value)" style="margin-bottom:10px;" />' +
           (hasCv ? '<div class="btn-row" style="margin-bottom:10px;"><button type="button" class="btn-pdf" onclick="downloadSavedHistoryCvPdf(' + item.id + ')">📕 PDF</button><button type="button" class="btn-primary" onclick="downloadSavedHistoryCvDoc(' + item.id + ')">📄 Word (.doc)</button></div>' : '') +
@@ -1094,27 +1163,17 @@
 
   function copySavedCv(id) {
     const item = getDb().find(function(x) { return x.id === id; });
-    if (item && item.generated_cv) {
-      navigator.clipboard.writeText(item.generated_cv).then(function() {
-        alert("Skopiowano zapamiętane CV do schowka!");
-      });
-    }
+    if (item && item.generated_cv) navigator.clipboard.writeText(item.generated_cv).then(function() { alert("Skopiowano zapamiętane CV do schowka!"); });
   }
 
   function downloadSavedHistoryCvDoc(id) {
     const item = getDb().find(function(x) { return x.id === id; });
-    if (item && item.generated_cv) {
-      const posName = sanitizeFilenamePart(item.position);
-      downloadCvDoc(item.generated_cv, "Damian Kopka - " + posName + " - CV.doc");
-    }
+    if (item && item.generated_cv) downloadCvDoc(item.generated_cv, "Damian Kopka - " + sanitizeFilenamePart(item.position) + " - CV.doc");
   }
 
   function downloadSavedHistoryCvPdf(id) {
     const item = getDb().find(function(x) { return x.id === id; });
-    if (item && item.generated_cv) {
-      const posName = sanitizeFilenamePart(item.position);
-      downloadCvPdf(item.generated_cv, "Damian Kopka - " + posName + " - CV.pdf");
-    }
+    if (item && item.generated_cv) downloadCvPdf(item.generated_cv, "Damian Kopka - " + sanitizeFilenamePart(item.position) + " - CV.pdf");
   }
 
   function deleteItem(id) {
@@ -1123,7 +1182,7 @@
     renderHistory();
   }
 
-  // --- EKSPORT I IMPORT BAZY ---
+  // --- EKSPORT I IMPORT RĘCZNY ---
 
   function exportDatabaseJson() {
     const payload = {
@@ -1153,10 +1212,7 @@
         let addedApps = 0;
 
         importedApps.forEach(function(item) {
-          if (!existingAppIds.has(item.id)) {
-            currentDb.push(item);
-            addedApps++;
-          }
+          if (!existingAppIds.has(item.id)) { currentDb.push(item); addedApps++; }
         });
         currentDb.sort(function(a, b) { return b.id - a.id; });
         setDb(currentDb);
@@ -1165,10 +1221,7 @@
         const existingCvIds = new Set(currentCvs.map(function(x) { return x.id; }));
         let addedCvs = 0;
         importedCvs.forEach(function(cv) {
-          if (!existingCvIds.has(cv.id)) {
-            currentCvs.push(cv);
-            addedCvs++;
-          }
+          if (!existingCvIds.has(cv.id)) { currentCvs.push(cv); addedCvs++; }
         });
         setSavedCvs(currentCvs);
 
@@ -1194,18 +1247,9 @@
     db.forEach(function(r) {
       const hasCv = (r.generated_cv && r.generated_cv.trim()) ? "TAK" : "NIE";
       const row = [
-        r.created_at,
-        r.position,
-        r.company,
-        r.status,
-        r.salary_offered || "",
-        r.expected_salary || "",
-        hasCv,
-        r.url || "",
-        r.notes || ""
-      ].map(function(v) {
-        return '"' + String(v).replace(/"/g, '""') + '"';
-      });
+        r.created_at, r.position, r.company, r.status,
+        r.salary_offered || "", r.expected_salary || "", hasCv, r.url || "", r.notes || ""
+      ].map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; });
       lines.push(row.join(sep));
     });
 
@@ -1217,11 +1261,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+    return String(str).replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
   }
 </script>
 
