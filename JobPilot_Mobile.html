@@ -793,7 +793,7 @@
       const endpoint = isGroq
         ? "https://api.groq.com/openai/v1/chat/completions"
         : "https://api.openai.com/v1/chat/completions";
-      const fallbackModel = isGroq ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+      const fallbackModel = isGroq ? "openai/gpt-oss-120b" : "gpt-4o-mini";
 
       try {
         const fbRes = await fetch(endpoint, {
