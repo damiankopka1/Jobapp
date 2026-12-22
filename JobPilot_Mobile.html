@@ -9,7 +9,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <link rel="icon" href="data:," />
-  <title>JobPilot AI Mobile V7.1</title>
+  <title>JobPilot AI Mobile V7.2</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
@@ -268,6 +268,18 @@
       margin-right: 4px;
     }
 
+    .mode-pill {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 12px;
+      margin-bottom: 6px;
+      margin-right: 4px;
+    }
+
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -294,10 +306,10 @@
 
 <header>
   <h1>
-    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.1</span></span>
+    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.2</span></span>
     <span id="sync-status-badge" class="sync-badge">Offline</span>
   </h1>
-  <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive • Fallback AI</p>
+  <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive • Fallback Gemini + Groq/OpenAI</p>
 </header>
 
 <nav class="top-nav" id="main-nav">
@@ -334,11 +346,11 @@
         <button type="button" class="btn-primary" onclick="runOfferAnalysis()">🔍 Analizuj ofertę</button>
         <button type="button" class="btn-secondary" style="width:35%;" onclick="clearOfferFields()">Wyczyść</button>
       </div>
-      <div id="loader-analyze" class="loader">⏳ Analizuję ogłoszenie przez Gemini AI...</div>
+      <div id="loader-analyze" class="loader">⏳ Analizuję ogłoszenie przez AI...</div>
     </div>
 
     <div id="analysis-output-card" class="card" style="display:none;">
-      <label>Wynik analizy AI</label>
+      <label>Wynik analizy AI <span id="used-model-label" style="font-weight:normal; color:#7dd3fc;"></span></label>
       <div id="analysis-result" class="result-box"></div>
 
       <hr style="border-color: var(--border); margin: 14px 0;" />
@@ -348,6 +360,8 @@
         <div><input type="text" id="save-pos" placeholder="Nazwa stanowiska" /></div>
         <div><input type="text" id="save-comp" placeholder="Nazwa firmy" /></div>
       </div>
+
+      <input type="text" id="save-work-mode" placeholder="🏠 Tryb pracy (np. Zdalna / Hybryda - 2 dni stacjonarnie)" />
 
       <div class="grid-2">
         <div><input type="text" id="save-sal-off" placeholder="💵 Widełki z ogłoszenia" /></div>
@@ -361,7 +375,7 @@
         <option value="Oferta">🟢 Oferta</option>
         <option value="Odrzucona">🔴 Odrzucona</option>
       </select>
-      <input type="text" id="save-notes" placeholder="Notatka (np. tryb pracy, kontakt)..." />
+      <input type="text" id="save-notes" placeholder="Notatka (np. kontakt, dodatkowe uwagi)..." />
       <button type="button" class="btn-success" onclick="saveCurrentOffer()">💾 Zapisz ofertę w bazie</button>
     </div>
   </div>
@@ -428,13 +442,17 @@
     <div id="history-list"></div>
   </div>
 
-  <!-- ZAKŁADKA 4: BIBLIOTEKA CV, KLUCZ API I AUTO-SYNC GOOGLE DRIVE -->
+  <!-- ZAKŁADKA 4: BIBLIOTEKA CV, KLUCZE API I AUTO-SYNC GOOGLE DRIVE -->
   <div id="tab-settings" class="tab-content">
     <div class="card">
-      <label for="api-key-input">1. Klucz Google Gemini API</label>
+      <label for="api-key-input">1a. Klucz Google Gemini API (główny)</label>
       <input type="password" id="api-key-input" placeholder="AIzaSy..." />
-      <button type="button" class="btn-primary" onclick="saveApiKey()">🔑 Zapisz klucz API</button>
-      <p class="small-note">Klucz zapisuje się wyłącznie w pamięci lokalnej tego urządzenia.</p>
+
+      <label for="backup-api-key-input">1b. Zapasowy klucz API (Groq / OpenAI)</label>
+      <input type="password" id="backup-api-key-input" placeholder="gsk_... (Groq) lub sk-... (OpenAI)" />
+
+      <button type="button" class="btn-primary" onclick="saveApiKey()">🔑 Zapisz klucze API</button>
+      <p class="small-note">Klucze zapisują się wyłącznie w pamięci lokalnej tego urządzenia. Gdy modele Gemini są przeciążone, aplikacja automatycznie przełącza się na Groq (<code>llama-3.3-70b-versatile</code>) lub OpenAI (<code>gpt-4o-mini</code>).</p>
     </div>
 
     <div class="card">
@@ -480,18 +498,19 @@
 
 <script>
   const MODELS_PRIORITY = [
-  "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash"
-];
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite"
+  ];
 
   let lastAnalysisText = "";
   let lastRawOfferText = "";
   let lastGeneratedCvText = "";
   let lastGeneratedPosition = "";
+  let lastUsedModel = "";
 
   document.addEventListener("DOMContentLoaded", function() {
     document.getElementById("api-key-input").value = localStorage.getItem("jp_api_key") || "";
+    document.getElementById("backup-api-key-input").value = localStorage.getItem("jp_backup_key") || "";
     document.getElementById("sync-url-input").value = localStorage.getItem("jp_sync_url") || "";
     document.getElementById("sync-key-input").value = localStorage.getItem("jp_sync_key") || "";
 
@@ -536,7 +555,8 @@
 
   function saveApiKey() {
     localStorage.setItem("jp_api_key", document.getElementById("api-key-input").value.trim());
-    alert("Zapisano klucz Gemini API w pamięci urządzenia!");
+    localStorage.setItem("jp_backup_key", document.getElementById("backup-api-key-input").value.trim());
+    alert("Zapisano klucze API w pamięci urządzenia!");
   }
 
   // --- AUTO-SYNCHRONIZACJA GOOGLE DRIVE (APPS SCRIPT) ---
@@ -725,48 +745,82 @@
     return null;
   }
 
-  // --- GEMINI API Z AUTOMATYCZNYM FALLBACKIEM MODELI ---
+  // --- GEMINI API + AUTOMATYCZNY FALLBACK DO GROQ / OPENAI ---
 
   async function callGemini(promptText) {
-    const apiKey = localStorage.getItem("jp_api_key");
-    if (!apiKey) {
-      alert("Najpierw wpisz swój klucz Google Gemini API w zakładce 'Baza / CV'!");
-      throw new Error("Brak klucza API");
+    const apiKey = (localStorage.getItem("jp_api_key") || "").trim();
+    const backupKey = (localStorage.getItem("jp_backup_key") || "").trim();
+
+    if (!apiKey && !backupKey) {
+      alert("Najpierw wpisz klucz Google Gemini API lub zapasowy klucz Groq/OpenAI w zakładce 'Baza / CV'!");
+      throw new Error("Brak kluczy API");
     }
 
-    let lastError = "Nieznany błąd API";
+    let lastError = "Brak dostępnego modelu";
 
-    for (let i = 0; i < MODELS_PRIORITY.length; i++) {
-      const model = MODELS_PRIORITY[i];
-      const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+    if (apiKey) {
+      for (let i = 0; i < MODELS_PRIORITY.length; i++) {
+        const model = MODELS_PRIORITY[i];
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
 
-      try {
-        const response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }]
-          })
-        });
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }]
+            })
+          });
 
-        if (response.ok) {
-          const data = await response.json();
-          return (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0].text) || "Brak odpowiedzi z modelu.";
-        }
+          if (response.ok) {
+            const data = await response.json();
+            lastUsedModel = model;
+            return (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0].text) || "Brak odpowiedzi z modelu.";
+          }
 
-        const errData = await response.json().catch(function() { return {}; });
-        lastError = (errData.error && errData.error.message) || ("Błąd HTTP " + response.status);
-
-        if (response.status === 503 || response.status === 429) {
+          const errData = await response.json().catch(function() { return {}; });
+          lastError = (errData.error && errData.error.message) || ("Błąd HTTP " + response.status);
           continue;
+        } catch (err) {
+          lastError = err.message;
         }
-        throw new Error(lastError);
-      } catch (err) {
-        lastError = err.message;
       }
     }
 
-    throw new Error("Wszystkie modele są chwilowo przeciążone (" + lastError + "). Odczekaj 10 sekund i kliknij ponownie.");
+    // --- FALLBACK DO GROQ LUB OPENAI ---
+    if (backupKey) {
+      const isGroq = backupKey.indexOf("gsk_") === 0;
+      const endpoint = isGroq
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://api.openai.com/v1/chat/completions";
+      const fallbackModel = isGroq ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+
+      try {
+        const fbRes = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + backupKey
+          },
+          body: JSON.stringify({
+            model: fallbackModel,
+            messages: [{ role: "user", content: promptText }]
+          })
+        });
+
+        if (fbRes.ok) {
+          const fbData = await fbRes.json();
+          lastUsedModel = fallbackModel + (isGroq ? " (Groq)" : " (OpenAI)");
+          return (fbData.choices && fbData.choices[0] && fbData.choices[0].message && fbData.choices[0].message.content) || "Brak odpowiedzi.";
+        }
+        const fbErr = await fbRes.json().catch(function() { return {}; });
+        lastError += " | Fallback: " + ((fbErr.error && fbErr.error.message) || ("HTTP " + fbRes.status));
+      } catch (fbErr) {
+        lastError += " | Fallback błąd: " + fbErr.message;
+      }
+    }
+
+    throw new Error("Wszystkie modele są chwilowo niedostępne (" + lastError + "). Odczekaj chwilę i kliknij ponownie.");
   }
 
   function clearOfferFields() {
@@ -801,21 +855,21 @@
         document.getElementById("offer-text").value = fetched.slice(0, 6000);
       } else {
         loader.style.display = "none";
-        loader.textContent = "⏳ Analizuję ogłoszenie przez Gemini AI...";
+        loader.textContent = "⏳ Analizuję ogłoszenie przez AI...";
         alert("Nie udało się automatycznie odczytać treści z tego linku (portal blokuje pobieranie). Wklej treść ogłoszenia ręcznie w pole poniżej i kliknij ponownie.");
         return;
       }
     }
 
-    loader.textContent = "⏳ Analizuję ogłoszenie przez Gemini AI...";
+    loader.textContent = "⏳ Analizuję ogłoszenie przez AI...";
 
     const prompt = "Jesteś precyzyjnym analitykiem ofert pracy (JobPilot AI). Przeanalizuj poniższe ogłoszenie w języku polskim. Opieraj się WYŁĄCZNIE na tekście ogłoszenia (nie dopowiadaj faktów; jeśli czegoś brakuje wpisz \"Nie podano w ogłoszeniu\").\n\n" +
-      "Użyj struktury:\n" +
+      "Użyj dokładnie tej struktury:\n" +
       "### A. PODSTAWOWE INFORMACJE\n" +
       "- Nazwa stanowiska: ...\n" +
       "- Pracodawca: ...\n" +
       "- Lokalizacja: ...\n" +
-      "- Tryb pracy: ...\n" +
+      "- Tryb pracy: [Wpisz dokładnie: Zdalna, Stacjonarna lub Hybryda — i jeśli podano liczbę dni w biurze/stacjonarnie, dopisz w nawiasie np. Hybryda (2 dni stacjonarnie) albo Hybryda (nie podano ile dni stacjonarnie)]\n" +
       "- Rodzaj umowy: ...\n" +
       "- Wynagrodzenie: ...\n\n" +
       "### B. WYMAGANIA\n" +
@@ -835,15 +889,18 @@
       lastAnalysisText = result;
       lastRawOfferText = offerText;
 
+      document.getElementById("used-model-label").textContent = lastUsedModel ? ("(" + lastUsedModel + ")") : "";
       document.getElementById("analysis-result").textContent = result;
       document.getElementById("analysis-output-card").style.display = "block";
 
       const posMatch = result.match(/Nazwa stanowiska:\s*(.+)/i);
       const compMatch = result.match(/Pracodawca:\s*(.+)/i);
+      const modeMatch = result.match(/Tryb pracy:\s*(.+)/i);
       const salMatch = result.match(/Wynagrodzenie:\s*(.+)/i);
 
       document.getElementById("save-pos").value = (posMatch && posMatch[1].indexOf("Nie podano") === -1) ? posMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-comp").value = (compMatch && compMatch[1].indexOf("Nie podano") === -1) ? compMatch[1].replace(/\*/g, "").trim() : "";
+      document.getElementById("save-work-mode").value = (modeMatch && modeMatch[1].indexOf("Nie podano w ogłoszeniu") === -1) ? modeMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-sal-off").value = (salMatch && salMatch[1].indexOf("Nie podano") === -1) ? salMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-sal-exp").value = "";
     } catch (e) {
@@ -868,6 +925,7 @@
   function saveCurrentOffer() {
     const pos = document.getElementById("save-pos").value.trim() || "Nieznane stanowisko";
     const comp = document.getElementById("save-comp").value.trim() || "Nieznana firma";
+    const workMode = document.getElementById("save-work-mode").value.trim();
     const salOff = document.getElementById("save-sal-off").value.trim();
     const salExp = document.getElementById("save-sal-exp").value.trim();
     const url = document.getElementById("offer-url").value.trim();
@@ -881,6 +939,7 @@
       created_at: now,
       position: pos,
       company: comp,
+      work_mode: workMode,
       salary_offered: salOff,
       expected_salary: salExp,
       url: url,
@@ -918,7 +977,7 @@
     try {
       const res = await callGemini(prompt);
       lastGeneratedCvText = res;
-      document.getElementById("cv-output-title").textContent = "Rekomendacja selekcji i dopasowania CV";
+      document.getElementById("cv-output-title").textContent = "Rekomendacja selekcji i dopasowania CV" + (lastUsedModel ? (" (" + lastUsedModel + ")") : "");
       document.getElementById("cv-result").textContent = res;
       document.getElementById("cv-output-card").style.display = "block";
       document.getElementById("attach-cv-section").style.display = "none";
@@ -973,7 +1032,7 @@
       const res = await callGemini(prompt);
       lastGeneratedCvText = res;
       lastGeneratedPosition = extractPositionFromCv(res);
-      document.getElementById("cv-output-title").textContent = "Wygenerowane Super-CV ATS (gotowe do pobrania)";
+      document.getElementById("cv-output-title").textContent = "Wygenerowane Super-CV ATS" + (lastUsedModel ? (" (" + lastUsedModel + ")") : "");
       document.getElementById("cv-result").textContent = res;
       document.getElementById("cv-output-card").style.display = "block";
       document.getElementById("attach-cv-section").style.display = "block";
@@ -1124,6 +1183,7 @@
 
     listEl.innerHTML = filtered.map(function(item) {
       const hasCv = item.generated_cv && item.generated_cv.trim().length > 0;
+      const workMode = item.work_mode || "";
       const salOff = item.salary_offered || "";
       const salExp = item.expected_salary || "";
 
@@ -1131,16 +1191,19 @@
         '<summary>' +
           '<div class="summary-left">' +
             '<div class="summary-title">' + escapeHtml(item.position) + '</div>' +
-            '<div class="summary-sub">' + escapeHtml(item.company) + ' • ' + item.created_at + '</div>' +
+            '<div class="summary-sub">' + escapeHtml(item.company) + ' • ' + item.created_at + (workMode ? (' • ' + escapeHtml(workMode)) : '') + '</div>' +
           '</div>' +
           '<span class="badge badge-' + item.status + '">' + item.status + '</span>' +
         '</summary>' +
         '<div class="history-body">' +
-          ((salOff || salExp) ? '<div style="margin-bottom:8px;">' +
+          ((workMode || salOff || salExp) ? '<div style="margin-bottom:8px;">' +
+            (workMode ? '<span class="mode-pill">🏠 ' + escapeHtml(workMode) + '</span>' : '') +
             (salOff ? '<span class="money-pill">💵 Widełki: ' + escapeHtml(salOff) + '</span>' : '') +
             (salExp ? '<span class="money-pill">💰 Moja stawka: ' + escapeHtml(salExp) + '</span>' : '') +
           '</div>' : '') +
           (item.url ? '<div style="margin-bottom:10px;"><a href="' + escapeHtml(item.url) + '" target="_blank" style="color:#60a5fa; font-size:13px; word-break:break-all;">🔗 Otwórz ogłoszenie</a></div>' : '') +
+          '<label>🏠 Tryb pracy (zdalna / hybryda i ile dni stacjonarnie)</label>' +
+          '<input type="text" value="' + escapeHtml(workMode) + '" placeholder="Np. Hybryda (2 dni stacjonarnie)" onchange="updateItemField(' + item.id + ', \'work_mode\', this.value)" style="margin-bottom:8px;" />' +
           '<div class="grid-2">' +
             '<div><label>💵 Widełki z ogłoszenia</label><input type="text" value="' + escapeHtml(salOff) + '" placeholder="Brak" onchange="updateItemField(' + item.id + ', \'salary_offered\', this.value)" /></div>' +
             '<div><label>💰 Moja podana stawka</label><input type="text" value="' + escapeHtml(salExp) + '" placeholder="Np. 140 zł/h B2B" onchange="updateItemField(' + item.id + ', \'expected_salary\', this.value)" /></div>' +
@@ -1252,14 +1315,14 @@
     if (db.length === 0) { alert("Brak danych do eksportu."); return; }
     const sep = ";";
     const lines = [[
-      "Data", "Stanowisko", "Firma", "Status",
+      "Data", "Stanowisko", "Firma", "Tryb pracy", "Status",
       "Widełki z ogłoszenia", "Moja podana stawka", "CV gotowe", "Link", "Notatki"
     ].join(sep)];
 
     db.forEach(function(r) {
       const hasCv = (r.generated_cv && r.generated_cv.trim()) ? "TAK" : "NIE";
       const row = [
-        r.created_at, r.position, r.company, r.status,
+        r.created_at, r.position, r.company, r.work_mode || "", r.status,
         r.salary_offered || "", r.expected_salary || "", hasCv, r.url || "", r.notes || ""
       ].map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; });
       lines.push(row.join(sep));
