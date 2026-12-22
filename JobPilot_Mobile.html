@@ -8,7 +8,8 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>JobPilot AI Mobile V7.0</title>
+  <link rel="icon" href="data:," />
+  <title>JobPilot AI Mobile V7.1</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
@@ -293,26 +294,26 @@
 
 <header>
   <h1>
-    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.0</span></span>
+    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.1</span></span>
     <span id="sync-status-badge" class="sync-badge">Offline</span>
   </h1>
   <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive • Fallback AI</p>
 </header>
 
 <nav class="top-nav" id="main-nav">
-  <button type="button" class="nav-btn active" data-tab="analyze">
+  <button type="button" class="nav-btn active" data-tab="analyze" onclick="switchTab('analyze', this)">
     <span class="nav-icon">🔍</span>
     <span>Analiza</span>
   </button>
-  <button type="button" class="nav-btn" data-tab="cv">
+  <button type="button" class="nav-btn" data-tab="cv" onclick="switchTab('cv', this)">
     <span class="nav-icon">📄</span>
     <span>Super-CV</span>
   </button>
-  <button type="button" class="nav-btn" data-tab="history">
+  <button type="button" class="nav-btn" data-tab="history" onclick="switchTab('history', this)">
     <span class="nav-icon">📋</span>
     <span>Historia</span>
   </button>
-  <button type="button" class="nav-btn" data-tab="settings">
+  <button type="button" class="nav-btn" data-tab="settings" onclick="switchTab('settings', this)">
     <span class="nav-icon">⚙️</span>
     <span>Baza / CV</span>
   </button>
@@ -478,11 +479,11 @@
 </div>
 
 <script>
-const MODELS_PRIORITY = [
-  "gemini-3.8-flash",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite"
-];
+  const MODELS_PRIORITY = [
+    "gemini-3.8-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite"
+  ];
 
   let lastAnalysisText = "";
   let lastRawOfferText = "";
@@ -494,7 +495,6 @@ const MODELS_PRIORITY = [
     document.getElementById("sync-url-input").value = localStorage.getItem("jp_sync_url") || "";
     document.getElementById("sync-key-input").value = localStorage.getItem("jp_sync_key") || "";
 
-    initNavigation();
     migrateLegacyMasterCv();
     renderCvLists();
     renderHistory();
@@ -503,15 +503,6 @@ const MODELS_PRIORITY = [
       pullFromCloud(false);
     }
   });
-
-  function initNavigation() {
-    document.querySelectorAll("#main-nav .nav-btn").forEach(function(btn) {
-      btn.addEventListener("click", function(e) {
-        e.preventDefault();
-        switchTab(btn.getAttribute("data-tab"), btn);
-      });
-    });
-  }
 
   function migrateLegacyMasterCv() {
     const oldSingle = localStorage.getItem("jp_master_cv");
@@ -545,7 +536,7 @@ const MODELS_PRIORITY = [
 
   function saveApiKey() {
     localStorage.setItem("jp_api_key", document.getElementById("api-key-input").value.trim());
-    alert("Zapisano klucz Gemini API w pamięci telefonu!");
+    alert("Zapisano klucz Gemini API w pamięci urządzenia!");
   }
 
   // --- AUTO-SYNCHRONIZACJA GOOGLE DRIVE (APPS SCRIPT) ---
@@ -1282,11 +1273,12 @@ const MODELS_PRIORITY = [
   }
 
   function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "\x26amp;")
-      .replace(/</g, "\x26lt;")
-      .replace(/>/g, "\x26gt;")
-      .replace(/"/g, "\x26quot;");
+    return String(str).replace(/[&<>"]/g, function(ch) {
+      if (ch === "&") return String.fromCharCode(38) + "amp;";
+      if (ch === "<") return String.fromCharCode(38) + "lt;";
+      if (ch === ">") return String.fromCharCode(38) + "gt;";
+      return String.fromCharCode(38) + "quot;";
+    });
   }
 </script>
 
