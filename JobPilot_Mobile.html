@@ -9,7 +9,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <link rel="icon" href="data:," />
-  <title>JobPilot AI Mobile V7.2</title>
+  <title>JobPilot AI Mobile V7.3</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
@@ -306,10 +306,10 @@
 
 <header>
   <h1>
-    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.2</span></span>
+    <span>🧭 JobPilot AI <span style="font-size:12px; color:#94a3b8; font-weight:normal;">V7.3</span></span>
     <span id="sync-status-badge" class="sync-badge">Offline</span>
   </h1>
-  <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive • Fallback Gemini + Groq/OpenAI</p>
+  <p>Multi-CV • Super-CV (.doc/.pdf) • Auto-Sync Google Drive • Anty-Duplikat</p>
 </header>
 
 <nav class="top-nav" id="main-nav">
@@ -357,8 +357,8 @@
       <label>Zapisz w Historii aplikacji</label>
 
       <div class="grid-2">
-        <div><input type="text" id="save-pos" placeholder="Nazwa stanowiska" /></div>
-        <div><input type="text" id="save-comp" placeholder="Nazwa firmy" /></div>
+        <div><input type="text" id="save-pos" placeholder="Nazwa stanowiska" oninput="checkAndShowDuplicateWarning()" /></div>
+        <div><input type="text" id="save-comp" placeholder="Nazwa firmy" oninput="checkAndShowDuplicateWarning()" /></div>
       </div>
 
       <input type="text" id="save-work-mode" placeholder="🏠 Tryb pracy (np. Zdalna / Hybryda - 2 dni stacjonarnie)" />
@@ -376,6 +376,7 @@
         <option value="Odrzucona">🔴 Odrzucona</option>
       </select>
       <input type="text" id="save-notes" placeholder="Notatka (np. kontakt, dodatkowe uwagi)..." />
+      <div id="duplicate-warning" style="display:none; background:rgba(234,179,8,0.15); border:1px solid rgba(234,179,8,0.45); color:#fde047; padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:10px; line-height:1.4;"></div>
       <button type="button" class="btn-success" onclick="saveCurrentOffer()">💾 Zapisz ofertę w bazie</button>
     </div>
   </div>
@@ -452,7 +453,7 @@
       <input type="password" id="backup-api-key-input" placeholder="gsk_... (Groq) lub sk-... (OpenAI)" />
 
       <button type="button" class="btn-primary" onclick="saveApiKey()">🔑 Zapisz klucze API</button>
-      <p class="small-note">Klucze zapisują się wyłącznie w pamięci lokalnej tego urządzenia. Gdy modele Gemini są przeciążone, aplikacja automatycznie przełącza się na Groq (<code>llama-3.3-70b-versatile</code>) lub OpenAI (<code>gpt-4o-mini</code>).</p>
+      <p class="small-note">Klucze zapisują się wyłącznie w pamięci lokalnej tego urządzenia. Gdy modele Gemini są przeciążone, aplikacja automatycznie przełącza się na Groq (<code>openai/gpt-oss-120b</code>) lub OpenAI (<code>gpt-4o-mini</code>).</p>
     </div>
 
     <div class="card">
@@ -827,6 +828,8 @@
     document.getElementById("offer-url").value = "";
     document.getElementById("offer-text").value = "";
     document.getElementById("analysis-output-card").style.display = "none";
+    const box = document.getElementById("duplicate-warning");
+    if (box) { box.style.display = "none"; box.innerHTML = ""; }
   }
 
   function clearCvOfferFields() {
@@ -903,10 +906,79 @@
       document.getElementById("save-work-mode").value = (modeMatch && modeMatch[1].indexOf("Nie podano w ogłoszeniu") === -1) ? modeMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-sal-off").value = (salMatch && salMatch[1].indexOf("Nie podano") === -1) ? salMatch[1].replace(/\*/g, "").trim() : "";
       document.getElementById("save-sal-exp").value = "";
+
+      checkAndShowDuplicateWarning();
     } catch (e) {
       alert("Błąd analizy: " + e.message);
     } finally {
       loader.style.display = "none";
+    }
+  }
+
+  // --- WYKRYWANIE DUPLIKATÓW (FUZZY MATCHING) ---
+
+  function normalizeTextForMatch(str) {
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/\b(sp\.?\s*z\s*o\.?\s*o\.?|s\.?a\.?|ltd|inc|gmbh|poland|polska|group|senior|junior|mid|lead|remote|hybrid|zdalna|hybryda|b2b|uop|warsaw|warszawa|krakow|wroclaw|f\/m\/x|m\/f\/d|k\/m)\b/g, " ")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function tokenSimilarity(a, b) {
+    const wordsA = new Set(normalizeTextForMatch(a).split(" ").filter(function(w) { return w.length > 1; }));
+    const wordsB = new Set(normalizeTextForMatch(b).split(" ").filter(function(w) { return w.length > 1; }));
+    if (wordsA.size === 0 || wordsB.size === 0) return 0;
+
+    let common = 0;
+    wordsA.forEach(function(w) { if (wordsB.has(w)) common++; });
+    return common / Math.max(wordsA.size, wordsB.size);
+  }
+
+  function findSimilarOfferInDb(pos, comp) {
+    const db = getDb();
+    const normComp = normalizeTextForMatch(comp);
+    if (!normComp) return null;
+
+    let bestMatch = null;
+    let bestScore = 0;
+
+    for (let i = 0; i < db.length; i++) {
+      const item = db[i];
+      const itemComp = normalizeTextForMatch(item.company);
+
+      const compMatch = (itemComp && (itemComp === normComp || itemComp.indexOf(normComp) !== -1 || normComp.indexOf(itemComp) !== -1))
+        || tokenSimilarity(comp, item.company) >= 0.6;
+
+      if (!compMatch) continue;
+
+      const posScore = tokenSimilarity(pos, item.position);
+      if (posScore >= 0.5 && posScore > bestScore) {
+        bestScore = posScore;
+        bestMatch = item;
+      }
+    }
+    return bestMatch;
+  }
+
+  function checkAndShowDuplicateWarning() {
+    const pos = document.getElementById("save-pos").value.trim();
+    const comp = document.getElementById("save-comp").value.trim();
+    const box = document.getElementById("duplicate-warning");
+    if (!box) return;
+
+    const dup = findSimilarOfferInDb(pos, comp);
+    if (dup) {
+      box.style.display = "block";
+      box.innerHTML = "⚠️ <b>Uwaga — podobna oferta już jest w bazie!</b><br>" +
+        "<b>" + escapeHtml(dup.position) + "</b> — " + escapeHtml(dup.company) + "<br>" +
+        "Status: <b>" + escapeHtml(dup.status) + "</b> • Zapisano: " + dup.created_at +
+        (dup.salary_offered ? (" • Widełki: " + escapeHtml(dup.salary_offered)) : "");
+    } else {
+      box.style.display = "none";
+      box.innerHTML = "";
     }
   }
 
@@ -925,6 +997,18 @@
   function saveCurrentOffer() {
     const pos = document.getElementById("save-pos").value.trim() || "Nieznane stanowisko";
     const comp = document.getElementById("save-comp").value.trim() || "Nieznana firma";
+
+    const existingDup = findSimilarOfferInDb(pos, comp);
+    if (existingDup) {
+      const ok = confirm(
+        "W bazie jest już podobna oferta:\n" +
+        existingDup.position + " (" + existingDup.company + ")\n" +
+        "Status: " + existingDup.status + " | Data: " + existingDup.created_at + "\n\n" +
+        "Czy na pewno chcesz zapisać ją ponownie?"
+      );
+      if (!ok) return;
+    }
+
     const workMode = document.getElementById("save-work-mode").value.trim();
     const salOff = document.getElementById("save-sal-off").value.trim();
     const salExp = document.getElementById("save-sal-exp").value.trim();
@@ -950,6 +1034,7 @@
     });
 
     setDb(db);
+    checkAndShowDuplicateWarning();
     alert("Zapisano ofertę: " + pos + " (" + comp + ") w Historii!");
   }
 
