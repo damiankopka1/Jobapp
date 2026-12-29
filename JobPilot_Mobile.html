@@ -1034,7 +1034,8 @@
     });
 
     setDb(db);
-    checkAndShowDuplicateWarning();
+  const box = document.getElementById("duplicate-warning");
+ if (box) { box.style.display = "none"; box.innerHTML = ""; }
     alert("Zapisano ofertę: " + pos + " (" + comp + ") w Historii!");
   }
 
